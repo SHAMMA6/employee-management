@@ -1,0 +1,27 @@
+// Angular Material 3 theme. P5 replaces these palettes with ones generated from the spec colours
+// (navy #052d49, teal #008c95) and adds self-hosted Roboto + Material Symbols (no Google-hosted fonts).
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        theme-type: light,
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
