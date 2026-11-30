@@ -32,7 +32,14 @@
   </button>
 
   @if (auth.user(); as user) {
-    <button mat-button type="button" class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Account menu">
+    <!-- The accessible name starts with the visible name (WCAG 2.5.3 label in name), e.g. "Hassan Ali, account menu". -->
+    <button
+      mat-button
+      type="button"
+      class="user-button"
+      [matMenuTriggerFor]="userMenu"
+      [attr.aria-label]="user.displayName + ', account menu'"
+    >
       <span class="avatar" aria-hidden="true">{{ initials() }}</span>
       <span class="user-name">{{ user.displayName }}</span>
       <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>

@@ -52,11 +52,11 @@ const STATUS_STYLES: Record<string, ChipStyle> = {
       vertical-align: middle;
     }
     :host(.tone-success) {
-      --chip-fg: var(--app-success);
+      --chip-fg: var(--app-success-text);
       --chip-bg: var(--app-success-container);
     }
     :host(.tone-warning) {
-      --chip-fg: var(--app-warning);
+      --chip-fg: var(--app-warning-text);
       --chip-bg: var(--app-warning-container);
     }
     :host(.tone-danger) {

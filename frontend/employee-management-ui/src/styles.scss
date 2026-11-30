@@ -12,6 +12,9 @@ html {
   --app-warning-container: light-dark(#fff4dc, #3d2e05);
   --app-danger: light-dark(#b42318, #ffb4ab);
   --app-danger-container: light-dark(#fdecea, #5c1610);
+  // Text on the tinted containers above: slightly darker in light mode so small labels keep WCAG AA (≥ 4.5:1).
+  --app-success-text: light-dark(#066b4d, #63d3a8);
+  --app-warning-text: light-dark(#835700, #f2c25b);
   --app-neutral-container: var(--mat-sys-surface-container-high);
   --app-page-max-width: 1280px;
   --app-gutter: 24px;

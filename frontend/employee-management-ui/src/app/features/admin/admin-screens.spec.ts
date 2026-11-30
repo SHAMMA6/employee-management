@@ -74,7 +74,8 @@ describe('admin screens', () => {
         '7.5 h · Average weekly working hours',
         '1 · Missing check-outs (last 7 days)',
       ]);
-      expect(cards[5].querySelector(`[aria-label="${AVERAGE_HOURS_FORMULA}"]`)).not.toBeNull();
+      // The formula hint is a focusable button announced with its text (WCAG: no focusable aria-hidden icons).
+      expect(cards[5].querySelector(`[aria-label="${AVERAGE_HOURS_FORMULA}"]`)?.tagName).toBe('BUTTON');
       expect((fixture.nativeElement as HTMLElement).querySelector('app-trends-chart canvas')).not.toBeNull();
     });
 
