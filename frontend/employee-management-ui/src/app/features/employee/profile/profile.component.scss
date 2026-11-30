@@ -1,0 +1,36 @@
+@use '../../../shared/styles/mixins' as shared;
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+
+  @media (max-width: 839.98px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  @include shared.section-card;
+  min-width: 0;
+}
+
+.facts {
+  @include shared.facts;
+}
+
+.intro {
+  margin: 0 0 8px;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    flex: none;
+  }
+}

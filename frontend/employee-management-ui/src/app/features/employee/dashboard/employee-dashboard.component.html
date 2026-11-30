@@ -1,0 +1,165 @@
+<section class="page">
+  <header class="hero">
+    <div>
+      <h1>{{ greeting() }}, {{ firstName() }}</h1>
+      <p class="sub">{{ longDate() }}</p>
+    </div>
+    <a mat-stroked-button routerLink="/me/attendance">
+      <mat-icon aria-hidden="true">calendar_month</mat-icon>
+      My attendance
+    </a>
+  </header>
+
+  @if (today.error(); as error) {
+    <app-error-panel title="Couldn't load today's attendance" [message]="error" (retry)="refresh()" />
+  } @else {
+    @if (today.value(); as t) {
+      <div class="grid">
+        <section class="card checkin" aria-labelledby="checkin-heading">
+          <h2 id="checkin-heading">
+            <mat-icon aria-hidden="true">schedule</mat-icon>
+            Check in
+          </h2>
+
+          <div class="clock">
+            <p class="time" role="timer" [attr.aria-label]="'Server time ' + (live()?.time ?? '').slice(0, 5)">
+              {{ live()?.time ?? t.serverTimeLocal.slice(11, 19) }}
+            </p>
+            <p class="zone">
+              {{ t.timeZoneId }} · server time
+              @if (t.isDemoClock) {
+                <span class="demo"><mat-icon aria-hidden="true">science</mat-icon>Demo clock</span>
+              }
+            </p>
+          </div>
+
+          @if (view(); as v) {
+            <div class="window">
+              <span class="chip" [class]="'chip tone-' + v.windowTone">
+                <mat-icon aria-hidden="true">{{
+                  v.windowState === 'Open' ? 'lock_open' : v.windowState === 'Closed' ? 'lock' : 'hourglass_top'
+                }}</mat-icon>
+                {{ v.windowLabel }}
+              </span>
+              @if (countdown(); as text) {
+                <span class="countdown">{{ text }}</span>
+              }
+            </div>
+
+            <div class="actions">
+              @if (v.checkInEmphasized) {
+                <button mat-flat-button type="button" class="big" (click)="checkIn()" [disabled]="busy() !== null">
+                  @if (busy() === 'check-in') {
+                    <mat-spinner diameter="20" aria-label="Checking in" />
+                  } @else {
+                    <mat-icon aria-hidden="true">login</mat-icon>
+                  }
+                  Check in
+                </button>
+              } @else {
+                <button mat-stroked-button type="button" class="big" (click)="checkIn()" [disabled]="busy() !== null">
+                  @if (busy() === 'check-in') {
+                    <mat-spinner diameter="20" aria-label="Checking in" />
+                  } @else {
+                    <mat-icon aria-hidden="true">login</mat-icon>
+                  }
+                  Check in
+                </button>
+              }
+              @if (v.showCheckOut) {
+                <button mat-flat-button type="button" class="big" (click)="checkOut()" [disabled]="busy() !== null">
+                  @if (busy() === 'check-out') {
+                    <mat-spinner diameter="20" aria-label="Checking out" />
+                  } @else {
+                    <mat-icon aria-hidden="true">logout</mat-icon>
+                  }
+                  Check out
+                </button>
+              }
+            </div>
+
+            <div class="result" aria-live="polite" aria-atomic="true" data-testid="action-result">
+              @if (result(); as r) {
+                <p class="message" [class.error]="r.tone === 'error'">
+                  <mat-icon aria-hidden="true">{{ r.tone === 'error' ? 'error' : 'check_circle' }}</mat-icon>
+                  <span>{{ r.message }}</span>
+                </p>
+              }
+            </div>
+
+            @if (v.hint) {
+              <p class="hint">{{ v.hint }}</p>
+            }
+          }
+        </section>
+
+        <section class="card today" aria-labelledby="today-heading">
+          <h2 id="today-heading"><mat-icon aria-hidden="true">today</mat-icon>Today</h2>
+          @if (t.record; as record) {
+            <app-status-chip [status]="record.status" />
+            <dl class="facts">
+              <dt>Checked in</dt>
+              <dd>{{ formatClock(record.checkInLocal) }}</dd>
+              <dt>Checked out</dt>
+              <dd>{{ record.checkOutLocal ? formatClock(record.checkOutLocal) : 'Not yet' }}</dd>
+              <dt>Worked</dt>
+              <dd>
+                {{ workedToday() | duration }}
+                @if (!record.checkOutLocal) {
+                  <span class="muted">so far</span>
+                }
+              </dd>
+            </dl>
+          } @else {
+            <app-status-chip status="NotCheckedIn" />
+            <p class="muted">You haven't checked in today.</p>
+          }
+        </section>
+
+        <section class="card week" aria-labelledby="week-heading">
+          <h2 id="week-heading"><mat-icon aria-hidden="true">date_range</mat-icon>This week</h2>
+          @if (week.error(); as error) {
+            <app-error-panel [message]="error" (retry)="week.reload()" />
+          } @else {
+            @if (week.value(); as w) {
+              <div class="week-body">
+                <app-week-progress [workedMinutes]="w.totalWorkedMinutes" [targetMinutes]="w.targetMinutes" />
+                <dl class="stats">
+                  <div>
+                    <dt>Days present</dt>
+                    <dd>{{ w.daysPresent }}</dd>
+                  </div>
+                  <div>
+                    <dt>Late arrivals</dt>
+                    <dd>{{ w.lateCount }}</dd>
+                  </div>
+                  <div>
+                    <dt>Missing check-outs</dt>
+                    <dd>{{ w.missingCheckOutCount }}</dd>
+                  </div>
+                </dl>
+                <ol class="days" aria-label="Days this week">
+                  @for (day of w.days; track day.date) {
+                    <li [class.is-today]="day.date === t.businessDate">
+                      <span class="day">{{ day.dayOfWeek.slice(0, 3) }}</span>
+                      <app-status-chip [status]="day.status" />
+                      <span class="times">
+                        @if (day.checkInLocal) {
+                          {{ day.checkInLocal }}–{{ day.checkOutLocal ?? '…' }}
+                        }
+                      </span>
+                    </li>
+                  }
+                </ol>
+              </div>
+            } @else {
+              <app-skeleton [lines]="4" label="Loading your week" />
+            }
+          }
+        </section>
+      </div>
+    } @else {
+      <app-skeleton [lines]="6" height="40px" label="Loading today's attendance" />
+    }
+  }
+</section>

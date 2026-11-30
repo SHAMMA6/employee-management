@@ -30,6 +30,7 @@
     "material-symbols": "0.49.0",
     "ng2-charts": "8.0.0",
     "rxjs": "~7.8.0",
+    "signature_pad": "5.1.4",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
   },

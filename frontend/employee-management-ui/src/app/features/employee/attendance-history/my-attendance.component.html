@@ -1,0 +1,136 @@
+<section class="page">
+  <app-page-header title="My attendance" subtitle="Your check-ins and worked hours, week by week." />
+
+  <nav class="week-nav" aria-label="Choose a week">
+    <button
+      mat-icon-button
+      type="button"
+      (click)="previousWeek()"
+      [disabled]="!week.value()"
+      aria-label="Previous week"
+    >
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <span class="range" aria-live="polite">
+      {{ rangeLabel() }}
+      @if (isCurrentWeek()) {
+        <span class="current">This week</span>
+      }
+    </span>
+    <button
+      mat-icon-button
+      type="button"
+      (click)="nextWeek()"
+      [disabled]="isCurrentWeek() || !week.value()"
+      aria-label="Next week"
+    >
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+    @if (!isCurrentWeek()) {
+      <button mat-button type="button" (click)="thisWeek()">Back to this week</button>
+    }
+  </nav>
+
+  @if (week.error(); as error) {
+    <app-error-panel title="Couldn't load this week" [message]="error" (retry)="week.reload()" />
+  } @else {
+    @if (week.value(); as w) {
+      <div class="layout" [attr.aria-busy]="week.loading()">
+        <section class="card summary" aria-label="Week totals">
+          <app-week-progress [workedMinutes]="w.totalWorkedMinutes" [targetMinutes]="w.targetMinutes" />
+          <dl class="stats">
+            <div>
+              <dt>Total worked</dt>
+              <dd>{{ w.totalWorkedMinutes | duration: '0m' }}</dd>
+            </div>
+            <div>
+              <dt>Days present</dt>
+              <dd>{{ w.daysPresent }}</dd>
+            </div>
+            <div>
+              <dt>Late arrivals</dt>
+              <dd>{{ w.lateCount }}</dd>
+            </div>
+            <div>
+              <dt>Missing check-outs</dt>
+              <dd>{{ w.missingCheckOutCount }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="card days" aria-label="Days">
+          <mat-progress-bar
+            class="refreshing"
+            [class.visible]="week.loading()"
+            mode="indeterminate"
+            aria-hidden="true"
+          />
+          @if (breakpoints.isHandset()) {
+            <ul class="day-cards">
+              @for (day of w.days; track day.date) {
+                <li>
+                  <div class="day-head">
+                    <span class="day-name">{{ day.dayOfWeek }}, {{ dayLabel(day.date) }}</span>
+                    <app-status-chip [status]="day.status" />
+                  </div>
+                  @if (day.checkInLocal) {
+                    <p class="times">
+                      {{ day.checkInLocal }} – {{ day.checkOutLocal ?? '…' }} · {{ day.workedMinutes | duration }}
+                    </p>
+                  }
+                  @if (day.isCheckOutMissing) {
+                    <app-status-chip status="MissingCheckOut" />
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <table class="day-table">
+              <caption class="visually-hidden">
+                Attendance for
+                {{
+                  rangeLabel()
+                }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Check-in</th>
+                  <th scope="col">Check-out</th>
+                  <th scope="col">Worked</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (day of w.days; track day.date) {
+                  <tr>
+                    <th scope="row">{{ day.dayOfWeek }}, {{ dayLabel(day.date) }}</th>
+                    <td>
+                      <div class="chips">
+                        <app-status-chip [status]="day.status" />
+                        @if (day.isCheckOutMissing) {
+                          <app-status-chip status="MissingCheckOut" />
+                        }
+                      </div>
+                    </td>
+                    <td class="num">{{ day.checkInLocal ?? '—' }}</td>
+                    <td class="num">{{ day.checkOutLocal ?? '—' }}</td>
+                    <td class="num">{{ day.workedMinutes | duration }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+      </div>
+      @if (w.missingCheckOutCount > 0) {
+        <p class="note">
+          <mat-icon aria-hidden="true">info</mat-icon>
+          Days without a check-out count as 0 hours until an administrator corrects them.
+        </p>
+      }
+    } @else {
+      <app-skeleton [lines]="7" height="36px" label="Loading your week" />
+    }
+  }
+</section>
