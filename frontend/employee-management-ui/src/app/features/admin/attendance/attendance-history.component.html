@@ -1,0 +1,229 @@
+<div class="filters" role="search" aria-label="Filter attendance history">
+  <mat-form-field class="wide" subscriptSizing="dynamic">
+    <mat-label>Date range</mat-label>
+    <mat-date-range-input [formGroup]="range" [rangePicker]="rangePicker">
+      <input matStartDate formControlName="start" placeholder="From" autocomplete="off" />
+      <input matEndDate formControlName="end" placeholder="To" autocomplete="off" />
+    </mat-date-range-input>
+    <mat-datepicker-toggle matIconSuffix [for]="rangePicker" />
+    <mat-date-range-picker #rangePicker />
+    <mat-hint>Required for export (up to one year)</mat-hint>
+  </mat-form-field>
+
+  <mat-form-field class="wide" subscriptSizing="dynamic">
+    <mat-label>Employee</mat-label>
+    <mat-icon matPrefix aria-hidden="true">person_search</mat-icon>
+    <input
+      matInput
+      type="text"
+      [formControl]="employeeSearch"
+      [matAutocomplete]="employeeAuto"
+      autocomplete="off"
+      placeholder="Type a name or number"
+    />
+    @if (selectedEmployee()) {
+      <button mat-icon-button matSuffix type="button" (click)="clearEmployee()" aria-label="Clear employee filter">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+    <mat-autocomplete
+      #employeeAuto="matAutocomplete"
+      [displayWith]="displayOption"
+      (optionSelected)="onEmployeeSelected($event)"
+    >
+      @for (option of employeeOptions(); track option.id) {
+        <mat-option [value]="option">{{ option.label }}</mat-option>
+      }
+    </mat-autocomplete>
+  </mat-form-field>
+
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Status</mat-label>
+    <mat-select [value]="query().status ?? null" (selectionChange)="onStatus($event.value)">
+      <mat-option [value]="null">All</mat-option>
+      <mat-option value="Present">On time</mat-option>
+      <mat-option value="Late">Late</mat-option>
+    </mat-select>
+  </mat-form-field>
+</div>
+
+<div class="toolbar">
+  <button mat-button type="button" (click)="resetFilters()">
+    <mat-icon aria-hidden="true">restart_alt</mat-icon>
+    Reset filters
+  </button>
+  <div class="toolbar-actions">
+    <button
+      mat-stroked-button
+      type="button"
+      (click)="export('csv')"
+      [disabled]="!canExport() || exporting() !== null"
+      [matTooltip]="canExport() ? 'Download the filtered rows as CSV' : 'Choose a date range to export'"
+    >
+      @if (exporting() === 'csv') {
+        <mat-spinner diameter="18" aria-label="Exporting CSV" />
+      } @else {
+        <mat-icon aria-hidden="true">download</mat-icon>
+      }
+      Export CSV
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      (click)="export('xlsx')"
+      [disabled]="!canExport() || exporting() !== null"
+      [matTooltip]="canExport() ? 'Download the filtered rows as an Excel workbook' : 'Choose a date range to export'"
+    >
+      @if (exporting() === 'xlsx') {
+        <mat-spinner diameter="18" aria-label="Exporting Excel" />
+      } @else {
+        <mat-icon aria-hidden="true">table_view</mat-icon>
+      }
+      Export Excel
+    </button>
+  </div>
+</div>
+
+@if (history.error(); as error) {
+  <app-error-panel title="Couldn't load the history" [message]="error" (retry)="history.reload()" />
+} @else {
+  @if (history.value(); as page) {
+    @if (page.items.length === 0) {
+      <app-empty-state
+        icon="event_busy"
+        title="No attendance records"
+        message="Try a wider date range or other filters."
+      />
+    } @else {
+      <div class="results" [attr.aria-busy]="history.loading()">
+        <mat-progress-bar
+          class="refreshing"
+          [class.visible]="history.loading()"
+          mode="indeterminate"
+          aria-hidden="true"
+        />
+
+        @if (breakpoints.isHandset()) {
+          <ul class="cards" aria-label="Attendance records">
+            @for (record of page.items; track record.id) {
+              <li>
+                <div class="card-head">
+                  <div>
+                    <span class="name">{{ record.attendanceDate }}</span>
+                    <a class="sub" [routerLink]="['/admin/employees', record.employeeId]">
+                      {{ record.employeeName }} · {{ record.employeeNumber }}
+                    </a>
+                  </div>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="correct(record)"
+                    [attr.aria-label]="'Correct attendance of ' + record.employeeName + ' on ' + record.attendanceDate"
+                  >
+                    <mat-icon>edit_calendar</mat-icon>
+                  </button>
+                </div>
+                <div class="chips">
+                  <app-status-chip [status]="record.status" />
+                  @if (record.isCheckOutMissing) {
+                    <app-status-chip status="MissingCheckOut" />
+                  }
+                  @if (record.isCorrected) {
+                    <app-status-chip status="Corrected" />
+                  }
+                </div>
+                <dl class="facts">
+                  <dt>Check-in</dt>
+                  <dd>{{ record.checkInLocal }}</dd>
+                  <dt>Check-out</dt>
+                  <dd>{{ record.checkOutLocal ?? '—' }}</dd>
+                  <dt>Worked</dt>
+                  <dd>{{ record.workedMinutes | duration }}</dd>
+                </dl>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="table-wrap">
+            <table
+              mat-table
+              [dataSource]="page.items"
+              [trackBy]="trackRecord"
+              matSort
+              matSortDisableClear
+              [matSortActive]="query().sortBy ?? 'attendanceDate'"
+              [matSortDirection]="query().sortDirection ?? 'desc'"
+              (matSortChange)="onSort($event)"
+              aria-label="Attendance records"
+            >
+              <ng-container matColumnDef="attendanceDate">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Date</th>
+                <td mat-cell *matCellDef="let record" class="num">{{ record.attendanceDate }}</td>
+              </ng-container>
+              <ng-container matColumnDef="employeeName">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Employee</th>
+                <td mat-cell *matCellDef="let record">
+                  <a class="name" [routerLink]="['/admin/employees', record.employeeId]">{{ record.employeeName }}</a>
+                  <span class="sub">{{ record.employeeNumber }}</span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="checkIn">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header="checkInAtUtc">Check-in</th>
+                <td mat-cell *matCellDef="let record" class="num">{{ record.checkInLocal }}</td>
+              </ng-container>
+              <ng-container matColumnDef="checkOut">
+                <th mat-header-cell *matHeaderCellDef>Check-out</th>
+                <td mat-cell *matCellDef="let record" class="num">{{ record.checkOutLocal ?? '—' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="workedMinutes">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Worked</th>
+                <td mat-cell *matCellDef="let record" class="num">{{ record.workedMinutes | duration }}</td>
+              </ng-container>
+              <ng-container matColumnDef="status">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+                <td mat-cell *matCellDef="let record">
+                  <div class="chips">
+                    <app-status-chip [status]="record.status" />
+                    @if (record.isCheckOutMissing) {
+                      <app-status-chip status="MissingCheckOut" />
+                    }
+                    @if (record.isCorrected) {
+                      <app-status-chip status="Corrected" />
+                    }
+                  </div>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Actions</span></th>
+                <td mat-cell *matCellDef="let record" class="actions-cell">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="correct(record)"
+                    matTooltip="Correct"
+                    [attr.aria-label]="'Correct attendance of ' + record.employeeName + ' on ' + record.attendanceDate"
+                  >
+                    <mat-icon>edit_calendar</mat-icon>
+                  </button>
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+              <tr mat-row *matRowDef="let record; columns: columns"></tr>
+            </table>
+          </div>
+        }
+
+        <mat-paginator
+          [length]="page.totalCount"
+          [pageIndex]="page.page - 1"
+          [pageSize]="page.pageSize"
+          [pageSizeOptions]="pageSizes"
+          (page)="onPage($event)"
+          aria-label="History pages"
+        />
+      </div>
+    }
+  } @else {
+    <app-skeleton [lines]="6" height="36px" label="Loading attendance history" />
+  }
+}
