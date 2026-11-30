@@ -1,0 +1,171 @@
+<section class="page">
+  <a mat-button class="back" routerLink="/admin/employees">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Back to employees
+  </a>
+
+  @if (employee.error(); as error) {
+    <app-error-panel title="Couldn't load the employee" [message]="error" (retry)="employee.reload()" />
+  } @else {
+    @if (employee.value(); as e) {
+      <app-page-header [title]="e.fullName" [subtitle]="e.employeeNumber + ' · ' + e.email">
+        <a mat-flat-button [routerLink]="['/admin/employees', e.id, 'edit']">
+          <mat-icon aria-hidden="true">edit</mat-icon>
+          Edit
+        </a>
+        <button mat-stroked-button type="button" [matMenuTriggerFor]="moreMenu" aria-label="More actions">
+          More
+          <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>
+        </button>
+        <mat-menu #moreMenu="matMenu" xPosition="before">
+          @if (e.isActive) {
+            <button mat-menu-item type="button" [disabled]="isSelf()" (click)="setActive(e, false)">
+              <mat-icon aria-hidden="true">person_off</mat-icon>
+              <span>{{ isSelf() ? 'Deactivate (not your own account)' : 'Deactivate' }}</span>
+            </button>
+          } @else {
+            <button mat-menu-item type="button" (click)="setActive(e, true)">
+              <mat-icon aria-hidden="true">person_check</mat-icon>
+              <span>Activate</span>
+            </button>
+          }
+          <button mat-menu-item type="button" (click)="resetPassword(e)">
+            <mat-icon aria-hidden="true">lock_reset</mat-icon>
+            <span>Reset password</span>
+          </button>
+          <button mat-menu-item type="button" class="danger" [disabled]="isSelf()" (click)="remove(e)">
+            <mat-icon aria-hidden="true">delete</mat-icon>
+            <span>{{ isSelf() ? 'Delete (not your own account)' : 'Delete' }}</span>
+          </button>
+        </mat-menu>
+      </app-page-header>
+
+      <div class="chips">
+        <app-status-chip [status]="e.isActive ? 'Active' : 'Inactive'" />
+        <app-status-chip [status]="e.role" />
+        <app-status-chip [status]="e.hasSignature ? 'Signed' : 'Unsigned'" />
+      </div>
+
+      <div class="layout">
+        <section class="card" aria-labelledby="profile-heading">
+          <h2 id="profile-heading"><mat-icon aria-hidden="true">badge</mat-icon>Profile</h2>
+          <dl class="facts">
+            <dt>First name</dt>
+            <dd>{{ e.firstName }}</dd>
+            <dt>Last name</dt>
+            <dd>{{ e.lastName }}</dd>
+            <dt>Date of birth</dt>
+            <dd>{{ e.dateOfBirth }}</dd>
+            <dt>Age</dt>
+            <dd>{{ e.age }} years</dd>
+            <dt>National ID</dt>
+            <dd>{{ e.maskedNationalId }}</dd>
+            <dt>Phone</dt>
+            <dd>{{ e.phoneNumber }}</dd>
+            <dt>Email</dt>
+            <dd>{{ e.email }}</dd>
+          </dl>
+        </section>
+
+        <section class="card" aria-labelledby="account-heading">
+          <h2 id="account-heading"><mat-icon aria-hidden="true">manage_accounts</mat-icon>Account</h2>
+          <dl class="facts">
+            <dt>Username</dt>
+            <dd>{{ e.userName }}</dd>
+            <dt>Role</dt>
+            <dd>{{ e.role }}</dd>
+            <dt>Status</dt>
+            <dd>{{ e.isActive ? 'Active' : 'Inactive (cannot sign in)' }}</dd>
+            <dt>Created</dt>
+            <dd>{{ e.createdAtUtc | date: 'medium' }}</dd>
+            <dt>Last updated</dt>
+            <dd>{{ e.updatedAtUtc ? (e.updatedAtUtc | date: 'medium') : '—' }}</dd>
+          </dl>
+        </section>
+
+        <section class="card" aria-labelledby="signature-heading">
+          <h2 id="signature-heading"><mat-icon aria-hidden="true">draw</mat-icon>Signature</h2>
+          @if (e.hasSignature) {
+            <app-secure-image
+              [src]="signatureUrl(e.id)"
+              [alt]="'Signature of ' + e.fullName"
+              [version]="signatureVersion()"
+              (missing)="onSignatureMissing(e)"
+            />
+          } @else {
+            <p class="muted">No signature on file. The employee can upload or draw one, or you can upload it here.</p>
+          }
+          @if (signatureError(); as message) {
+            <p class="error" role="alert">{{ message }}</p>
+          }
+          <div class="signature-actions">
+            <input
+              #fileInput
+              type="file"
+              class="visually-hidden"
+              [accept]="accept"
+              (change)="onFileSelected(e, fileInput)"
+              aria-label="Choose a signature image"
+              tabindex="-1"
+            />
+            <button mat-stroked-button type="button" [disabled]="uploading()" (click)="fileInput.click()">
+              @if (uploading()) {
+                <mat-spinner diameter="18" aria-label="Uploading" />
+              } @else {
+                <mat-icon aria-hidden="true">upload</mat-icon>
+              }
+              {{ e.hasSignature ? 'Replace' : 'Upload' }}
+            </button>
+            @if (e.hasSignature) {
+              <button mat-button type="button" class="danger" (click)="removeSignature(e)">
+                <mat-icon aria-hidden="true">delete</mat-icon>
+                Remove
+              </button>
+            }
+          </div>
+          <p class="hint">PNG or JPEG, up to 1 MB and 2000 × 2000 pixels.</p>
+        </section>
+
+        <section class="card wide" aria-labelledby="attendance-heading">
+          <h2 id="attendance-heading"><mat-icon aria-hidden="true">event_available</mat-icon>Recent attendance</h2>
+          @if (recent.error(); as error) {
+            <app-error-panel [message]="error" (retry)="recent.reload()" />
+          } @else {
+            @if (recent.value(); as page) {
+              @if (page.items.length === 0) {
+                <app-empty-state icon="event_busy" title="No attendance yet" />
+              } @else {
+                <ul class="attendance">
+                  @for (record of recentItems(page); track record.id) {
+                    <li>
+                      <span class="date">{{ record.attendanceDate }}</span>
+                      <span>{{ record.checkInLocal }} – {{ record.checkOutLocal ?? '…' }}</span>
+                      <span>{{ record.workedMinutes | duration }}</span>
+                      <span class="chips">
+                        <app-status-chip [status]="record.status" />
+                        @if (record.isCheckOutMissing) {
+                          <app-status-chip status="MissingCheckOut" />
+                        }
+                        @if (record.isCorrected) {
+                          <app-status-chip status="Corrected" />
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+                <a mat-button routerLink="/admin/attendance" [queryParams]="historyLink(e)">
+                  View full history
+                  <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
+                </a>
+              }
+            } @else {
+              <app-skeleton [lines]="4" label="Loading attendance" />
+            }
+          }
+        </section>
+      </div>
+    } @else {
+      <app-skeleton [lines]="8" height="32px" label="Loading employee" />
+    }
+  }
+</section>
