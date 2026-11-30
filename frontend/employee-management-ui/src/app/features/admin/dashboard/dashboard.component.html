@@ -1,0 +1,85 @@
+<section class="page">
+  <app-page-header
+    title="Dashboard"
+    [subtitle]="
+      summary.value()
+        ? 'Business date ' + summary.value()!.businessDate + ' · week starting ' + summary.value()!.weekStart
+        : 'Attendance at a glance'
+    "
+  >
+    <button mat-stroked-button type="button" (click)="refresh()" [disabled]="summary.loading()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+  </app-page-header>
+
+  @if (summary.error(); as error) {
+    <app-error-panel title="Couldn't load the dashboard" [message]="error" (retry)="refresh()" />
+  } @else {
+    <div class="kpis" aria-label="Key figures" role="list">
+      @for (kpi of kpis(); track kpi.label) {
+        <app-stat-card
+          role="listitem"
+          [label]="kpi.label"
+          [value]="kpi.value"
+          [icon]="kpi.icon"
+          [tone]="kpi.tone"
+          [hint]="kpi.hint ?? null"
+          [loading]="!summary.value()"
+        />
+      }
+    </div>
+
+    <div class="panels">
+      <section class="card trend" aria-labelledby="trend-heading">
+        <h2 id="trend-heading"><mat-icon aria-hidden="true">bar_chart</mat-icon>Attendance trend (6 weeks)</h2>
+        @if (summary.value(); as s) {
+          @if (s.trend.length > 0) {
+            <app-trends-chart [trend]="s.trend" />
+          } @else {
+            <app-empty-state icon="query_stats" title="No trend data yet" />
+          }
+        } @else {
+          <app-skeleton [lines]="1" height="280px" label="Loading the trend chart" />
+        }
+      </section>
+
+      <section class="card snapshot" aria-labelledby="today-heading">
+        <h2 id="today-heading"><mat-icon aria-hidden="true">today</mat-icon>Today</h2>
+        @if (today.error(); as error) {
+          <app-error-panel [message]="error" (retry)="today.reload()" />
+        } @else {
+          @if (today.value(); as board) {
+            @if (board.items.length === 0) {
+              <app-empty-state icon="person_search" title="No active employees" />
+            } @else {
+              <ul class="board">
+                @for (row of board.items; track row.employeeId) {
+                  <li>
+                    <span class="who">
+                      <a [routerLink]="['/admin/employees', row.employeeId]">{{ row.fullName }}</a>
+                      <span class="sub">{{ row.employeeNumber }}</span>
+                    </span>
+                    <span class="time">
+                      {{ row.checkInLocal ?? '—' }}
+                      @if (row.checkOutLocal) {
+                        – {{ row.checkOutLocal }}
+                      }
+                    </span>
+                    <app-status-chip [status]="row.status" />
+                  </li>
+                }
+              </ul>
+              <a mat-button routerLink="/admin/attendance">
+                Open the daily board ({{ board.totalCount }})
+                <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
+              </a>
+            }
+          } @else {
+            <app-skeleton [lines]="6" label="Loading today's attendance" />
+          }
+        }
+      </section>
+    </div>
+  }
+</section>

@@ -1,0 +1,76 @@
+@use '../../../shared/styles/mixins' as shared;
+
+.filters {
+  @include shared.filter-bar;
+
+  .search {
+    flex: 2 1 280px;
+  }
+}
+
+.mobile-sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 100%;
+
+  mat-form-field {
+    flex: 1;
+  }
+}
+
+.results {
+  @include shared.results-panel;
+}
+
+.table-wrap {
+  @include shared.table-wrap;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.actions-cell {
+  width: 48px;
+  text-align: end;
+}
+
+tr.inactive td:not(.actions-cell) {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.cards {
+  @include shared.card-list;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+
+  .number {
+    display: block;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.facts {
+  @include shared.facts;
+}
+
+.danger {
+  color: var(--app-danger);
+}

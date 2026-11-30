@@ -1,0 +1,107 @@
+// Layout mixins shared by data views (admin and employee). Mixins emit CSS only where they are included, so each
+// component stays well inside the per-component style budget.
+
+@mixin filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  > mat-form-field {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+}
+
+// A surface for results: keeps a progress bar slot at the top so refreshing doesn't shift the layout.
+@mixin results-panel {
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-lowest);
+  overflow: hidden;
+
+  .refreshing {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    visibility: hidden;
+  }
+
+  .refreshing.visible {
+    visibility: visible;
+  }
+
+  .mat-mdc-paginator {
+    background: transparent;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+@mixin table-wrap {
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    background: transparent;
+  }
+
+  th.mat-mdc-header-cell {
+    font: var(--mat-sys-title-small);
+    white-space: nowrap;
+  }
+}
+
+@mixin card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--mat-sys-outline-variant);
+
+  > li {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    background: var(--mat-sys-surface-container-lowest);
+  }
+}
+
+// Label/value pairs in a two-column grid.
+@mixin facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@mixin section-card {
+  display: block;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-lowest);
+
+  > h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 16px;
+    font: var(--mat-sys-title-medium);
+  }
+}

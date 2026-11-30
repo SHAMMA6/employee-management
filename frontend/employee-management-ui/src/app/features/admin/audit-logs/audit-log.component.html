@@ -1,0 +1,151 @@
+<section class="page">
+  <app-page-header title="Audit log" subtitle="Who changed what, and when. National IDs are masked in every entry." />
+
+  <div class="filters" role="search" aria-label="Filter the audit log">
+    <mat-form-field class="wide" subscriptSizing="dynamic">
+      <mat-label>Date range</mat-label>
+      <mat-date-range-input [formGroup]="range" [rangePicker]="rangePicker">
+        <input matStartDate formControlName="start" placeholder="From" autocomplete="off" />
+        <input matEndDate formControlName="end" placeholder="To" autocomplete="off" />
+      </mat-date-range-input>
+      <mat-datepicker-toggle matIconSuffix [for]="rangePicker" />
+      <mat-date-range-picker #rangePicker />
+    </mat-form-field>
+
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Record type</mat-label>
+      <mat-select [value]="query().entityName ?? null" (selectionChange)="onEntity($event.value)">
+        <mat-option [value]="null">All</mat-option>
+        @for (entity of entities; track entity) {
+          <mat-option [value]="entity">{{ entityLabels[entity] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Action</mat-label>
+      <mat-select [value]="query().action ?? null" (selectionChange)="onAction($event.value)">
+        <mat-option [value]="null">All actions</mat-option>
+        @for (action of actions; track action) {
+          <mat-option [value]="action">{{ actionStyles[action].label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="wide" subscriptSizing="dynamic">
+      <mat-label>Search</mat-label>
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+      <input matInput type="search" [formControl]="search" maxlength="100" autocomplete="off" />
+      <mat-hint>User name or record ID</mat-hint>
+    </mat-form-field>
+
+    @if (hasFilters()) {
+      <button mat-button type="button" (click)="clearFilters()">
+        <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+        Clear filters
+      </button>
+    }
+  </div>
+
+  @if (logs.error(); as error) {
+    <app-error-panel title="Couldn't load the audit log" [message]="error" (retry)="logs.reload()" />
+  } @else {
+    @if (logs.value(); as page) {
+      @if (page.items.length === 0) {
+        <app-empty-state
+          icon="manage_history"
+          [title]="hasFilters() ? 'No matching entries' : 'No audit entries yet'"
+          [message]="hasFilters() ? 'Try other filters.' : 'Changes to employees and attendance will appear here.'"
+        />
+      } @else {
+        <div class="results" [attr.aria-busy]="logs.loading()">
+          <mat-progress-bar
+            class="refreshing"
+            [class.visible]="logs.loading()"
+            mode="indeterminate"
+            aria-hidden="true"
+          />
+          <mat-accordion multi displayMode="flat">
+            @for (entry of page.items; track entry.id) {
+              <mat-expansion-panel>
+                <mat-expansion-panel-header>
+                  <mat-panel-title>
+                    <span class="action" [class]="'tone-' + actionStyles[entry.action].tone">
+                      <mat-icon aria-hidden="true">{{ actionStyles[entry.action].icon }}</mat-icon>
+                      {{ actionStyles[entry.action].label }}
+                    </span>
+                    <span class="entity">{{ entityLabel(entry) }}</span>
+                  </mat-panel-title>
+                  <mat-panel-description>
+                    <span class="who">{{ entry.userName ?? 'System' }}</span>
+                    <time [attr.datetime]="entry.createdAtUtc">{{ entry.createdAtUtc | date: 'medium' }}</time>
+                  </mat-panel-description>
+                </mat-expansion-panel-header>
+
+                <ng-template matExpansionPanelContent>
+                  <p class="meta">
+                    Record ID <code>{{ entry.entityId }}</code>
+                    @if (entry.entityName === 'Employee') {
+                      · <a [routerLink]="['/admin/employees', entry.entityId]">Open employee</a>
+                    }
+                    @if (entry.ipAddress) {
+                      · IP {{ entry.ipAddress }}
+                    }
+                  </p>
+                  @if (entry.changes.length === 0) {
+                    <p class="meta">No field-level changes were recorded for this action.</p>
+                  } @else {
+                    <table class="diff">
+                      <caption class="visually-hidden">
+                        Changes: before and after
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Field</th>
+                          <th scope="col">Before</th>
+                          <th scope="col">After</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (change of entry.changes; track change.field) {
+                          <tr>
+                            <th scope="row">{{ field(change.field) }}</th>
+                            <td class="old">
+                              @if (change.oldValue === null) {
+                                <span class="empty">—</span>
+                              } @else {
+                                <del>{{ change.oldValue }}</del>
+                              }
+                            </td>
+                            <td class="new">
+                              @if (change.newValue === null) {
+                                <span class="empty">—</span>
+                              } @else {
+                                <ins>{{ change.newValue }}</ins>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                </ng-template>
+              </mat-expansion-panel>
+            }
+          </mat-accordion>
+
+          <mat-paginator
+            [length]="page.totalCount"
+            [pageIndex]="page.page - 1"
+            [pageSize]="page.pageSize"
+            [pageSizeOptions]="pageSizes"
+            (page)="onPage($event)"
+            aria-label="Audit log pages"
+          />
+        </div>
+      }
+    } @else {
+      <app-skeleton [lines]="8" height="40px" label="Loading the audit log" />
+    }
+  }
+</section>

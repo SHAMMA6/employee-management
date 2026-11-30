@@ -1,0 +1,85 @@
+<h2 mat-dialog-title>Correct attendance</h2>
+<mat-dialog-content>
+  <p class="summary">
+    {{ record.employeeName }} ({{ record.employeeNumber }}) · {{ record.attendanceDate }}<br />
+    Recorded: {{ record.checkInLocal }} – {{ record.checkOutLocal ?? 'no check-out' }} ·
+    {{ record.workedMinutes | duration }}
+  </p>
+
+  <form id="correction-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="row">
+      <mat-form-field>
+        <mat-label>Check-in time</mat-label>
+        <input matInput type="time" formControlName="checkInLocal" step="60" required />
+        @if (form.controls.checkInLocal.hasError('required')) {
+          <mat-error>Check-in time is required.</mat-error>
+        } @else if (form.controls.checkInLocal.hasError('pattern')) {
+          <mat-error>Use the HH:mm format.</mat-error>
+        } @else if (form.controls.checkInLocal.hasError('server')) {
+          <mat-error>{{ form.controls.checkInLocal.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Check-out time</mat-label>
+        <input
+          matInput
+          type="time"
+          formControlName="checkOutLocal"
+          step="60"
+          [attr.aria-invalid]="form.hasError('checkOutBeforeCheckIn') || null"
+          aria-describedby="checkout-order"
+        />
+        <mat-hint>Optional</mat-hint>
+        @if (form.controls.checkOutLocal.hasError('pattern')) {
+          <mat-error>Use the HH:mm format.</mat-error>
+        } @else if (form.controls.checkOutLocal.hasError('server')) {
+          <mat-error>{{ form.controls.checkOutLocal.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    @if (form.hasError('checkOutBeforeCheckIn') && form.controls.checkOutLocal.touched) {
+      <p id="checkout-order" class="form-error" role="alert">Check-out must be after check-in.</p>
+    }
+
+    <mat-form-field>
+      <mat-label>Reason</mat-label>
+      <textarea
+        matInput
+        formControlName="reason"
+        rows="3"
+        [maxlength]="limits.REASON_MAX_LENGTH"
+        required
+        cdkFocusInitial
+      ></textarea>
+      <mat-hint
+        >Required for the audit trail ({{ limits.REASON_MIN_LENGTH }}–{{
+          limits.REASON_MAX_LENGTH
+        }}
+        characters)</mat-hint
+      >
+      <mat-hint align="end">{{ form.controls.reason.value.length }}/{{ limits.REASON_MAX_LENGTH }}</mat-hint>
+      @if (form.controls.reason.hasError('required')) {
+        <mat-error>A reason is required.</mat-error>
+      } @else if (form.controls.reason.hasError('reasonLength')) {
+        <mat-error>Use {{ limits.REASON_MIN_LENGTH }} to {{ limits.REASON_MAX_LENGTH }} characters.</mat-error>
+      } @else if (form.controls.reason.hasError('server')) {
+        <mat-error>{{ form.controls.reason.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    @if (formError(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
+  <button mat-flat-button type="submit" form="correction-form" [disabled]="busy()">
+    @if (busy()) {
+      <mat-spinner diameter="18" aria-label="Saving" />
+    } @else {
+      Save correction
+    }
+  </button>
+</mat-dialog-actions>

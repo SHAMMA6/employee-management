@@ -1,0 +1,90 @@
+@use '../../../shared/styles/mixins' as shared;
+
+// Shared by the three attendance tabs (daily board, history, weekly summary).
+
+.filters {
+  @include shared.filter-bar;
+
+  .search,
+  .wide {
+    flex: 2 1 240px;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -4px 0 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.results {
+  @include shared.results-panel;
+}
+
+.table-wrap {
+  @include shared.table-wrap;
+}
+
+.cards {
+  @include shared.card-list;
+}
+
+.facts {
+  @include shared.facts;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.sub {
+  display: block;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.actions-cell {
+  width: 48px;
+  text-align: end;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 100%;
+
+  .label {
+    min-width: 0;
+    font: var(--mat-sys-title-small);
+    color: var(--mat-sys-on-surface);
+  }
+}
