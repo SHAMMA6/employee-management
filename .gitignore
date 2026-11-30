@@ -1,0 +1,53 @@
+# ---------- Secrets & environment ----------
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+secrets.json
+appsettings.*.local.json
+
+# ---------- Runtime data ----------
+App_Data/
+logs/
+*.log
+
+# ---------- .NET ----------
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+coverage.cobertura.xml
+*.user
+*.suo
+*.userprefs
+*.rsuser
+.vs/
+*.DotSettings.user
+launchSettings.local.json
+
+# ---------- Node / Angular ----------
+node_modules/
+dist/
+out-tsc/
+.angular/
+.sass-cache/
+npm-debug.log*
+yarn-error.log*
+/frontend/**/coverage/
+/frontend/**/.eslintcache
+
+# ---------- Editors & OS ----------
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
