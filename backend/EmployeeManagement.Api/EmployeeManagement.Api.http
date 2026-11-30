@@ -1,0 +1,5 @@
+@baseUrl = https://localhost:7080
+
+### Liveness probe
+GET {{baseUrl}}/health/live
+Accept: text/plain

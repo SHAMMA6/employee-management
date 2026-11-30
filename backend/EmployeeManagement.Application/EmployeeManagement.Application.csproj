@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Application: use cases, DTOs, validators, abstractions. Must not reference EF Core (PLAN §4.1). -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\EmployeeManagement.Domain\EmployeeManagement.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

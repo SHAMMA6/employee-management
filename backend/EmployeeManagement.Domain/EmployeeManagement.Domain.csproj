@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain: entities, invariants and pure policies. No package references and no project references (PLAN §4.1). -->
+
+</Project>
