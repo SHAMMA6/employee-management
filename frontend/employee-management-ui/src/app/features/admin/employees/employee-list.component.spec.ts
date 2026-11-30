@@ -150,7 +150,9 @@ describe('EmployeeListComponent', () => {
     fixture.detectChanges();
     pending().flush(paged(rows));
   });
+});
 
+describe('readState', () => {
   it('ReadState_IgnoresValuesTheApiWouldReject', () => {
     const state = readState({
       page: '-2',
