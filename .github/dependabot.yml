@@ -1,0 +1,45 @@
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      backend-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The spec targets .NET 9 (PLAN D-21): stay on the 9.0.x line.
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      # FluentAssertions 8+ is commercially licensed.
+      - dependency-name: "FluentAssertions"
+        versions: [">= 8.0.0"]
+      - dependency-name: "Swashbuckle.AspNetCore"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /frontend/employee-management-ui
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The spec targets Angular 19 (PLAN D-21): no major upgrades of the Angular toolchain.
+      - dependency-name: "@angular/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@angular-devkit/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "angular-eslint"
+        update-types: ["version-update:semver-major"]
+      # Angular 19 supports TypeScript >= 5.5 < 5.9.
+      - dependency-name: "typescript"
+        versions: [">= 5.9.0"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
