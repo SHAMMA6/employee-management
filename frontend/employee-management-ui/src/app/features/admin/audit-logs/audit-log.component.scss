@@ -1,0 +1,130 @@
+@use '../../../shared/styles/mixins' as shared;
+
+.filters {
+  @include shared.filter-bar;
+
+  .wide {
+    flex: 2 1 240px;
+  }
+}
+
+.results {
+  @include shared.results-panel;
+}
+
+mat-expansion-panel {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+mat-panel-title,
+mat-panel-description {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+mat-panel-description {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.tone-success mat-icon {
+  color: var(--app-success);
+}
+
+.tone-warning mat-icon {
+  color: var(--app-warning);
+}
+
+.tone-danger mat-icon {
+  color: var(--app-danger);
+}
+
+.tone-info mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+.entity,
+.meta {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.meta {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.diff {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+
+  th,
+  td {
+    padding: 8px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  thead th {
+    font: var(--mat-sys-title-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  del,
+  ins {
+    padding: 1px 4px;
+    border-radius: 4px;
+    text-decoration: none;
+  }
+
+  del {
+    background: var(--app-danger-container);
+  }
+
+  ins {
+    background: var(--app-success-container);
+  }
+
+  .empty {
+    color: var(--mat-sys-outline);
+  }
+}
+
+// Headers grow with their content so the user and time can wrap under the action on small screens.
+mat-expansion-panel {
+  --mat-expansion-header-collapsed-state-height: auto;
+  --mat-expansion-header-expanded-state-height: auto;
+}
+
+mat-expansion-panel-header {
+  padding-block: 12px;
+}
+
+@media (max-width: 599.98px) {
+  :host ::ng-deep .mat-expansion-panel-header .mat-content {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  mat-panel-description {
+    justify-content: flex-start;
+    margin: 0;
+  }
+}
