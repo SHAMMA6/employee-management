@@ -1,4 +1,6 @@
 using EmployeeManagement.Api.Infrastructure;
+using EmployeeManagement.Application.Abstractions;
+using EmployeeManagement.Application.Attendance;
 using EmployeeManagement.Application.Common;
 using EmployeeManagement.Application.Employees;
 using EmployeeManagement.Application.Signatures;
@@ -13,13 +15,47 @@ namespace EmployeeManagement.Api.Controllers;
 /// </summary>
 [Route("api/me")]
 [Authorize(Policy = AuthorizationPolicies.EmployeeSelfService)]
-public sealed class MeController(EmployeeService employees, SignatureService signatures) : ApiControllerBase
+public sealed class MeController(
+    EmployeeService employees,
+    SignatureService signatures,
+    IAttendanceQueries attendance,
+    ICurrentUser currentUser) : ApiControllerBase
 {
     /// <summary>The signed-in employee's profile (read-only; National ID masked).</summary>
     [HttpGet("profile")]
     [ProducesResponseType<MyProfile>(StatusCodes.Status200OK)]
     public async Task<ActionResult<MyProfile>> Profile(CancellationToken cancellationToken) =>
         FromResult(await employees.GetMyProfileAsync(cancellationToken));
+
+    /// <summary>Everything the check-in card needs: server time, window, state and today's record.</summary>
+    [HttpGet("attendance/today")]
+    [ProducesResponseType<TodayAttendance>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<TodayAttendance>> Today(CancellationToken cancellationToken) =>
+        CurrentEmployeeId is { } employeeId
+            ? Ok(await attendance.GetTodayAsync(employeeId, cancellationToken))
+            : Problem(AttendanceErrors.ProfileMissing);
+
+    /// <summary>The signed-in employee's attendance history, newest first.</summary>
+    [HttpGet("attendance")]
+    [ProducesResponseType<PagedResult<AttendanceRecordView>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<AttendanceRecordView>>> History([FromQuery] MyAttendanceQuery query, CancellationToken cancellationToken) =>
+        CurrentEmployeeId is { } employeeId
+            ? Ok(await attendance.GetMyAttendanceAsync(employeeId, query, cancellationToken))
+            : Problem(AttendanceErrors.ProfileMissing);
+
+    /// <summary>The signed-in employee's week (default this week) with a status per day and totals.</summary>
+    /// <param name="weekStart">Any date in the wanted week (<c>yyyy-MM-dd</c>).</param>
+    /// <param name="cancellationToken">Request cancellation.</param>
+    [HttpGet("attendance/weekly-summary")]
+    [ProducesResponseType<WeeklySummary>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<WeeklySummary>> WeeklySummary([FromQuery] DateOnly? weekStart, CancellationToken cancellationToken) =>
+        CurrentEmployeeId is { } employeeId
+            ? Ok(await attendance.GetWeeklySummaryAsync(employeeId, weekStart, cancellationToken))
+            : Problem(AttendanceErrors.ProfileMissing);
+
+    /// <summary>Only from the token: these endpoints never accept an employee ID from the request.</summary>
+    private Guid? CurrentEmployeeId => currentUser.EmployeeId;
 
     /// <summary>The signed-in employee's signature as PNG (never cached).</summary>
     [HttpGet("signature")]
