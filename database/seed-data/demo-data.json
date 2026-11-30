@@ -1,0 +1,23 @@
+{
+  "attendance": {
+    "weeks": 3,
+    "absentRate": 0.1,
+    "lateRate": 0.15,
+    "missingCheckOutRate": 0.04,
+    "randomSeed": 42
+  },
+  "employees": [
+    { "firstName": "أحمد", "lastName": "المنصوري", "email": "ahmed.almansoori@example.com", "phoneNumber": "+971501234501", "nationalId": "784-1988-1234501-1", "dateOfBirth": "1988-03-14" },
+    { "firstName": "فاطمة", "lastName": "الهاشمي", "email": "fatima.alhashimi@example.com", "phoneNumber": "+971521234502", "nationalId": "784-1992-1234502-2", "dateOfBirth": "1992-07-02" },
+    { "firstName": "Omar", "lastName": "Haddad", "email": "omar.haddad@example.com", "phoneNumber": "+971551234503", "nationalId": "784-1985-1234503-3", "dateOfBirth": "1985-11-23" },
+    { "firstName": "Sara", "lastName": "Mitchell", "email": "sara.mitchell@example.com", "phoneNumber": "+971561234504", "nationalId": "784-1995-1234504-4", "dateOfBirth": "1995-01-30" },
+    { "firstName": "خالد", "lastName": "النعيمي", "email": "khalid.alnuaimi@example.com", "phoneNumber": "+971501234505", "nationalId": "784-1990-1234505-5", "dateOfBirth": "1990-05-09" },
+    { "firstName": "Layla", "lastName": "Nasser", "email": "layla.nasser@example.com", "phoneNumber": "+971541234506", "nationalId": "784-1997-1234506-6", "dateOfBirth": "1997-09-17" },
+    { "firstName": "مريم", "lastName": "الشامسي", "email": "maryam.alshamsi@example.com", "phoneNumber": "+971581234507", "nationalId": "784-1993-1234507-7", "dateOfBirth": "1993-12-05" },
+    { "firstName": "James", "lastName": "Carter", "email": "james.carter@example.com", "phoneNumber": "+971501234508", "nationalId": "784-1983-1234508-8", "dateOfBirth": "1983-04-21" },
+    { "firstName": "Priya", "lastName": "Sharma", "email": "priya.sharma@example.com", "phoneNumber": "+971521234509", "nationalId": "784-1996-1234509-9", "dateOfBirth": "1996-08-11" },
+    { "firstName": "Yousef", "lastName": "Khalil", "email": "yousef.khalil@example.com", "phoneNumber": "+971551234510", "nationalId": "784-1991-1234510-0", "dateOfBirth": "1991-02-27" },
+    { "firstName": "Hassan", "lastName": "Ali", "email": "hassan.ali@example.com", "phoneNumber": "+971561234511", "nationalId": "784-1987-1234511-1", "dateOfBirth": "1987-06-08" },
+    { "firstName": "Noura", "lastName": "Al-Suwaidi", "email": "noura.alsuwaidi@example.com", "phoneNumber": "+971501234512", "nationalId": "784-1994-1234512-2", "dateOfBirth": "1994-10-19", "isActive": false }
+  ]
+}
