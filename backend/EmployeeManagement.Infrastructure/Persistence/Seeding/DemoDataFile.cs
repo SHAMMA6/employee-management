@@ -17,4 +17,5 @@ internal sealed record DemoEmployee(
     string PhoneNumber,
     string NationalId,
     DateOnly DateOfBirth,
-    bool IsActive = true);
+    bool IsActive = true,
+    bool HasSignature = false);
