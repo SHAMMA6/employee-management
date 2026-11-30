@@ -4,6 +4,7 @@ using EmployeeManagement.Application.Options;
 using EmployeeManagement.Domain.Attendance;
 using EmployeeManagement.Domain.Employees;
 using EmployeeManagement.Domain.Shared;
+using EmployeeManagement.Infrastructure.Files;
 using EmployeeManagement.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public sealed partial class DbInitializer(
     RoleManager<ApplicationRole> roleManager,
     IUnitOfWork unitOfWork,
     IAuditScope auditScope,
+    IFileStorage fileStorage,
     IBusinessClock clock,
     TimeProvider timeProvider,
     IOptions<DatabaseOptions> databaseOptions,
@@ -120,6 +122,11 @@ public sealed partial class DbInitializer(
                 async token =>
                 {
                     var employee = Employee.Create(demo.FirstName, demo.LastName, demo.PhoneNumber, demo.NationalId, demo.DateOfBirth, demo.IsActive);
+                    if (demo.HasSignature)
+                    {
+                        employee.SetSignature(await fileStorage.SavePngAsync(DemoSignatureRenderer.Render(random), token));
+                    }
+
                     dbContext.Employees.Add(employee);
                     await dbContext.SaveChangesAsync(token);
 

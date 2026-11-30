@@ -1,7 +1,10 @@
 using EmployeeManagement.Application.Abstractions;
+using EmployeeManagement.Application.Options;
+using EmployeeManagement.Infrastructure.Files;
 using EmployeeManagement.Infrastructure.Identity;
 using EmployeeManagement.Infrastructure.Persistence;
 using EmployeeManagement.Infrastructure.Persistence.Interceptors;
+using EmployeeManagement.Infrastructure.Persistence.Queries;
 using EmployeeManagement.Infrastructure.Persistence.Repositories;
 using EmployeeManagement.Infrastructure.Persistence.Seeding;
 using EmployeeManagement.Infrastructure.Time;
@@ -10,7 +13,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace EmployeeManagement.Infrastructure;
 
@@ -28,13 +33,39 @@ public static class DependencyInjection
 
         AddTime(services, configuration);
         AddPersistence(services, configuration);
-
-        services.AddIdentityCore<ApplicationUser>()
-            .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+        AddIdentity(services, configuration);
 
         services.AddScoped<DbInitializer>();
         return services;
+    }
+
+    private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                // PLAN §8 S1 and S6.
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.Lockout.AllowedForNewUsers = true;
+                options.User.RequireUniqueEmail = true;
+            })
+            .AddRoles<ApplicationRole>()
+            .AddEntityFrameworkStores<AppDbContext>();
+
+        services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+
+        services.AddSingleton<JwtTokenService>();
+        services.AddSingleton<ActiveUserCache>();
+        services.AddScoped<UserStatusService>();
+        services.AddScoped<RefreshTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IIdentityService, IdentityService>();
     }
 
     /// <summary>Runs <see cref="DbInitializer"/> in its own scope: migrations (when configured) and seeding.</summary>
@@ -90,5 +121,12 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IAttendanceRepository, AttendanceRepository>();
+        services.AddScoped<IEmployeeQueries, EmployeeQueries>();
+
+        // Relative storage paths resolve against the content root when hosted, else the application directory.
+        services.AddSingleton<IFileStorage>(sp => new LocalFileStorage(
+            sp.GetRequiredService<IOptions<SignatureOptions>>(),
+            sp.GetService<IHostEnvironment>()?.ContentRootPath ?? AppContext.BaseDirectory));
+        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
     }
 }

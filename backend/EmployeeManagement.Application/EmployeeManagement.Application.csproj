@@ -3,6 +3,9 @@
   <!-- Application: use cases, DTOs, validators, abstractions. Must not reference EF Core (PLAN §4.1). -->
 
   <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="libphonenumber-csharp" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
   </ItemGroup>
 

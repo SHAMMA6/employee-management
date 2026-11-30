@@ -97,7 +97,11 @@ public sealed class EmployeePersistenceTests(SqlServerDatabaseFixture fixture) :
         await firstDb.SaveChangesAsync();
         second.UpdateDetails("Mona", "Ahmed", "+971501234567", TestData.NationalId, new DateOnly(1990, 1, 15));
 
+        // EF itself throws DbUpdateConcurrencyException; the unit of work (the path services use) translates it,
+        // so the Application layer stays free of EF types.
         await secondDb.Invoking(db => db.SaveChangesAsync()).Should().ThrowAsync<DbUpdateConcurrencyException>();
+        var unitOfWork = secondScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await unitOfWork.Invoking(u => u.SaveChangesAsync(CancellationToken.None)).Should().ThrowAsync<ConcurrencyConflictException>();
     }
 
     [Fact]

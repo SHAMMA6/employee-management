@@ -19,6 +19,12 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.23" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="9.0.23" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="9.0.23" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="9.0.23" />
+  </ItemGroup>
+
+  <ItemGroup Label="Token handling (all Microsoft.IdentityModel packages pinned to one version)">
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.23.0" />
   </ItemGroup>
 
   <ItemGroup Label="Application and platform">
@@ -27,8 +33,17 @@
     <PackageVersion Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageVersion Include="Serilog.Enrichers.Environment" Version="3.0.1" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="9.0.6" />
-    <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
-    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+  </ItemGroup>
+
+  <!--
+    Azure SDK pinned to the newest versions that still run on the .NET 9 Microsoft.Extensions line:
+    Azure.Core >= 1.53, Azure.Identity >= 1.18 and Configuration.Secrets >= 1.5 depend on Microsoft.Extensions.* 10.x.
+    Also pins the Azure.Identity/Azure.Core that Microsoft.Data.SqlClient pulls in transitively.
+  -->
+  <ItemGroup Label="Azure (Key Vault provider, SqlClient auth)">
+    <PackageVersion Include="Azure.Core" Version="1.50.0" />
+    <PackageVersion Include="Azure.Identity" Version="1.17.2" />
+    <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.4.0" />
   </ItemGroup>
 
   <ItemGroup Label="Infrastructure: validation, files, export">

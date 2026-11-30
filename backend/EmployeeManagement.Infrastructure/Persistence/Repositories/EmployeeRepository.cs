@@ -15,4 +15,7 @@ internal sealed class EmployeeRepository(AppDbContext dbContext) : IEmployeeRepo
             .AnyAsync(e => e.NationalId == normalizedNationalId && e.Id != excludingEmployeeId, cancellationToken);
 
     public void Add(Employee employee) => dbContext.Employees.Add(employee);
+
+    public void UseClientRowVersion(Employee employee, byte[] rowVersion) =>
+        dbContext.Entry(employee).Property(e => e.RowVersion).OriginalValue = rowVersion;
 }

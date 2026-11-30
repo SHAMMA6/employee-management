@@ -392,6 +392,31 @@ BEGIN
     VALUES (N'20261130111455_InitialCreate', N'9.0.23');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130122828_UniqueUserEmail'
+)
+BEGIN
+    DROP INDEX [EmailIndex] ON [Users];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130122828_UniqueUserEmail'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UX_Users_NormalizedEmail] ON [Users] ([NormalizedEmail]) WHERE [NormalizedEmail] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130122828_UniqueUserEmail'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261130122828_UniqueUserEmail', N'9.0.23');
+END;
+
 COMMIT;
 GO
 

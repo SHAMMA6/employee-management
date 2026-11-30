@@ -28,6 +28,7 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     private const string LocalDbServer = @"Server=(localdb)\MSSQLLocalDB;Integrated Security=True;TrustServerCertificate=True";
     private Respawner? _respawner;
+    private ApiFactory? _api;
 
     public SqlServerDatabaseFixture()
     {
@@ -42,11 +43,17 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     public string ConnectionString { get; }
 
+    /// <summary>Per-run temporary folder for signature files; deleted at the end.</summary>
+    public string SignatureStoragePath { get; } = Path.Combine(Path.GetTempPath(), $"ems-tests-signatures-{Guid.NewGuid():N}");
+
     public TestClock Clock { get; } = new(DefaultUtcNow);
 
     public TestCurrentUser CurrentUser { get; } = new();
 
     public ServiceProvider Services { get; }
+
+    /// <summary>The real API (in-process) over the same database and clock. Created on first use.</summary>
+    public ApiFactory Api => _api ??= new ApiFactory(this);
 
     public AsyncServiceScope CreateScope() => Services.CreateAsyncScope();
 
@@ -61,8 +68,10 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
             ["Attendance:WorkingDays:2"] = "Wednesday",
             ["Attendance:WorkingDays:3"] = "Thursday",
             ["Attendance:WorkingDays:4"] = "Friday",
+            ["Jwt:SigningKey"] = ApiFactory.SigningKey,
+            ["Signatures:StoragePath"] = SignatureStoragePath,
             ["Seed:AdminPassword"] = AdminPassword,
-            ["Seed:AdminMustChangePassword"] = "true",
+            ["Seed:AdminMustChangePassword"] = "false",
             ["Seed:DemoData"] = "false",
             ["Seed:DemoUserPassword"] = DemoUserPassword,
         };
@@ -117,12 +126,21 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        if (_api is not null)
+        {
+            await _api.DisposeAsync();
+        }
+
         await using (var scope = CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeletedAsync();
         }
 
         await Services.DisposeAsync();
+        if (Directory.Exists(SignatureStoragePath))
+        {
+            Directory.Delete(SignatureStoragePath, recursive: true);
+        }
     }
 
     private async Task SeedBaselineAsync()

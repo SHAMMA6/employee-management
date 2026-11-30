@@ -25,7 +25,7 @@ public sealed class DbInitializerTests(SqlServerDatabaseFixture fixture) : Datab
 
         var admin = await users.FindByNameAsync(DbInitializer.AdminUserName);
         admin.Should().NotBeNull();
-        admin!.MustChangePassword.Should().BeTrue();
+        admin!.MustChangePassword.Should().BeFalse("the fixture sets Seed:AdminMustChangePassword=false");
         admin.EmployeeId.Should().NotBeNull();
         (await users.IsInRoleAsync(admin, nameof(EmployeeRole.Admin))).Should().BeTrue();
         (await users.CheckPasswordAsync(admin, SqlServerDatabaseFixture.AdminPassword)).Should().BeTrue();
@@ -50,7 +50,13 @@ public sealed class DbInitializerTests(SqlServerDatabaseFixture fixture) : Datab
         demoEmployees.Should().HaveCount(12);
         demoEmployees.Count(e => !e.IsActive).Should().Be(1);
         demoEmployees.Should().Contain(e => e.FirstName == "فاطمة");
-        demoEmployees.Should().OnlyContain(e => !e.HasSignature);
+        var withSignature = demoEmployees.Where(e => e.HasSignature).ToList();
+        withSignature.Should().HaveCount(5, "some demo employees have a signature and the rest can show the upload flow");
+        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+        foreach (var employee in withSignature)
+        {
+            (await storage.ReadAsync(employee.SignaturePath!, CancellationToken.None)).Should().NotBeNullOrEmpty();
+        }
 
         var records = await db.AttendanceRecords.AsNoTracking().ToListAsync();
         records.Should().NotBeEmpty();
