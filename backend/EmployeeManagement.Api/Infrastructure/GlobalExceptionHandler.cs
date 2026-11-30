@@ -19,7 +19,8 @@ public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandle
         {
             // Services translate these into specific errors; these are fallbacks so a race never surfaces as a 500.
             UniqueConstraintViolationException => (StatusCodes.Status409Conflict, ErrorCodes.Conflict, ErrorCodes.ConflictMessage),
-            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, ErrorCodes.ConcurrencyConflict, ErrorCodes.ConcurrencyConflictMessage),
+            ConcurrencyConflictException or DbUpdateConcurrencyException =>
+                (StatusCodes.Status409Conflict, ErrorCodes.ConcurrencyConflict, ErrorCodes.ConcurrencyConflictMessage),
             BadHttpRequestException bad => (bad.StatusCode, $"http_{bad.StatusCode}", "The request could not be processed."),
             _ => (StatusCodes.Status500InternalServerError, ErrorCodes.ServerError, ErrorCodes.ServerErrorMessage),
         };
