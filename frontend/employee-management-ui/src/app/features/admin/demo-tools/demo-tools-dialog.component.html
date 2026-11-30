@@ -1,0 +1,70 @@
+<h2 mat-dialog-title>Demo clock</h2>
+<mat-dialog-content>
+  <p class="intro">
+    Simulate the server's business time to demonstrate the check-in window. Available only in Development and Demo
+    environments.
+  </p>
+
+  @if (current(); as now) {
+    <p class="current">
+      <mat-icon aria-hidden="true">schedule</mat-icon>
+      Server time: <strong>{{ now.time }}</strong> on {{ now.date }} ({{ now.zone }}) —
+      {{ now.isActive ? 'simulated' : 'real time' }}
+    </p>
+  }
+
+  <form id="demo-clock-form" [formGroup]="form" (ngSubmit)="apply()" class="fields">
+    <fieldset class="presets">
+      <legend>Quick presets</legend>
+      @for (preset of presets; track preset.time) {
+        <button
+          mat-stroked-button
+          type="button"
+          [class.selected]="form.controls.time.value === preset.time"
+          [attr.aria-pressed]="form.controls.time.value === preset.time"
+          (click)="usePreset(preset.time)"
+        >
+          {{ preset.time }} · {{ preset.label }}
+        </button>
+      }
+    </fieldset>
+
+    <div class="row">
+      <mat-form-field>
+        <mat-label>Time (HH:mm)</mat-label>
+        <input matInput type="time" step="60" formControlName="time" required />
+        @if (form.controls.time.hasError('required')) {
+          <mat-error>Enter a time.</mat-error>
+        } @else if (form.controls.time.hasError('pattern')) {
+          <mat-error>Use the HH:mm format, e.g. 08:00.</mat-error>
+        } @else if (form.controls.time.hasError('server')) {
+          <mat-error>{{ form.controls.time.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Date (optional)</mat-label>
+        <input matInput type="date" formControlName="date" />
+        <mat-hint>Defaults to today</mat-hint>
+        @if (form.controls.date.hasError('server')) {
+          <mat-error>{{ form.controls.date.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    @if (formError()) {
+      <p class="form-error" role="alert">{{ formError() }}</p>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="resetClock()" [disabled]="busy()">Reset to real time</button>
+  <button mat-button type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
+  <button mat-flat-button type="submit" form="demo-clock-form" [disabled]="busy()">
+    @if (busy()) {
+      <mat-spinner diameter="18" aria-label="Saving" />
+    } @else {
+      Set clock
+    }
+  </button>
+</mat-dialog-actions>
