@@ -1,4 +1,6 @@
+using EmployeeManagement.Application.Employees;
 using EmployeeManagement.Application.Options;
+using EmployeeManagement.Application.Signatures;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,9 @@ public static class DependencyInjection
         services.AddValidatedOptions<SignatureOptions, SignatureOptionsValidator>(configuration, SignatureOptions.SectionName);
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+
+        services.AddScoped<EmployeeService>();
+        services.AddScoped<SignatureService>();
 
         return services;
     }
