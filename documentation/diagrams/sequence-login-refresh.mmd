@@ -1,0 +1,33 @@
+%% Login, silent refresh with rotation, and reuse detection (PLAN §7.7, D-20)
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant SPA as Angular SPA
+    participant API as ASP.NET Core API
+    participant DB as SQL Server
+
+    U->>SPA: username or email + password
+    SPA->>API: POST /api/auth/login (rate limit 5 per minute per IP)
+    API->>DB: CheckPasswordSignIn (lockout after 5 failures)
+    alt wrong password or locked out
+        API-->>SPA: 401 auth.invalid_credentials or auth.locked_out
+    else account inactive (checked after the password)
+        API-->>SPA: 403 "Your account is inactive. Please contact the administrator."
+    else valid
+        API->>DB: store SHA-256 of a new refresh token (new family)
+        API-->>SPA: 200 accessToken (15 min) + Set-Cookie ems_refresh (HttpOnly, Secure, SameSite=Strict, Path=/api/auth)
+        SPA->>SPA: keep the access token in memory only
+    end
+
+    Note over SPA,API: Later, a call returns 401 because the access token expired
+    SPA->>API: POST /api/auth/refresh-token (cookie only, single-flight)
+    API->>DB: find the token by its hash
+    alt token already revoked (reuse)
+        API->>DB: revoke the whole token family
+        API-->>SPA: 401 auth.refresh_invalid (cookie cleared)
+        SPA->>U: "Your session has expired. Please sign in again."
+    else valid
+        API->>DB: revoke the old token, issue its replacement in the same family
+        API-->>SPA: 200 new accessToken + rotated cookie
+        SPA->>API: retry the original request once
+    end

@@ -1,0 +1,23 @@
+%% C4 level 2: containers (Docker Compose deployment; IIS is the documented alternative)
+flowchart LR
+    browser["Browser<br/><small>Angular 19 SPA<br/>access token in memory only</small>"]
+
+    subgraph host["Docker host (docker compose)"]
+        direction LR
+        web["nginx (web)<br/><small>static SPA, SPA fallback, CSP + security headers<br/>reverse proxy for /api, /swagger, /health</small>"]
+        api["ASP.NET Core 9 API (api)<br/><small>JWT + refresh rotation, rate limiting<br/>business rules, ProblemDetails, Serilog</small>"]
+        db[("SQL Server 2022 (db)<br/><small>Users, Employees, AttendanceRecords,<br/>RefreshTokens, AuditLogs</small>")]
+        files[("Signatures volume<br/><small>random file names,<br/>outside the web root</small>")]
+    end
+
+    browser -- "HTTP(S) :8080, same origin,<br/>HttpOnly refresh cookie" --> web
+    web -- "/api to http://api:8080<br/>X-Forwarded-For" --> api
+    api -- "EF Core 9 (TCP 1433)" --> db
+    api -- "read / write PNG" --> files
+
+    classDef box fill:#008c95,stroke:#006a71,color:#ffffff
+    classDef store fill:#052d49,stroke:#052d49,color:#ffffff
+    classDef client fill:#eef1f4,stroke:#8a96a3,color:#1a1c1e
+    class web,api box
+    class db,files store
+    class browser client
