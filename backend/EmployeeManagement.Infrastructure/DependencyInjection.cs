@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace EmployeeManagement.Infrastructure;
 
@@ -28,13 +29,38 @@ public static class DependencyInjection
 
         AddTime(services, configuration);
         AddPersistence(services, configuration);
-
-        services.AddIdentityCore<ApplicationUser>()
-            .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+        AddIdentity(services, configuration);
 
         services.AddScoped<DbInitializer>();
         return services;
+    }
+
+    private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                // PLAN §8 S1 and S6.
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.Lockout.AllowedForNewUsers = true;
+                options.User.RequireUniqueEmail = true;
+            })
+            .AddRoles<ApplicationRole>()
+            .AddEntityFrameworkStores<AppDbContext>();
+
+        services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+
+        services.AddSingleton<JwtTokenService>();
+        services.AddSingleton<ActiveUserCache>();
+        services.AddScoped<UserStatusService>();
+        services.AddScoped<RefreshTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
     }
 
     /// <summary>Runs <see cref="DbInitializer"/> in its own scope: migrations (when configured) and seeding.</summary>
