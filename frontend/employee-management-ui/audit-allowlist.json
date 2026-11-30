@@ -1,0 +1,55 @@
+{
+  "$comment": "Reviewed npm advisories that cannot be fixed on Angular 19 (last release 19.2.25; PLAN D-21, D-31). tools/audit-check.mjs fails CI on any other high or critical advisory. Re-review whenever this list changes.",
+  "reviewedOn": "2026-11-30",
+  "advisories": [
+    {
+      "id": "GHSA-48r7-hpm6-gfxm",
+      "package": "@angular/common",
+      "severity": "high",
+      "title": "Denial of Service via OOM in date formatting (formatDate)",
+      "reason": "Only developer-defined date formats are used; dates come from our own API. Worst case is the user's own browser tab, not the server."
+    },
+    {
+      "id": "GHSA-39pv-4j6c-2g6v",
+      "package": "@angular/common",
+      "severity": "high",
+      "title": "Weak cache key hashing in HttpTransferCache",
+      "reason": "HttpTransferCache is part of server-side rendering. The app is a client-only SPA (created with --ssr=false)."
+    },
+    {
+      "id": "GHSA-jhpw-976m-542j",
+      "package": "@angular/common",
+      "severity": "high",
+      "title": "Cache-key ambiguity in HttpTransferCache",
+      "reason": "HttpTransferCache is part of server-side rendering. The app is a client-only SPA (created with --ssr=false)."
+    },
+    {
+      "id": "GHSA-jj27-h5hq-8x99",
+      "package": "@angular/core, @angular/compiler",
+      "severity": "high",
+      "title": "i18n XSS via event-handler attributes",
+      "reason": "Requires Angular i18n with untrusted translations. The app does not use i18n (out of scope: Won't in PLAN 2.3)."
+    },
+    {
+      "id": "GHSA-rgjc-h3x7-9mwg",
+      "package": "@angular/core",
+      "severity": "high",
+      "title": "Client hydration DOM clobbering and response-cache poisoning",
+      "reason": "Hydration only exists with server-side rendering, which the app does not use."
+    },
+    {
+      "id": "GHSA-ff3f-86qr-9cv3",
+      "package": "@angular/router",
+      "severity": "high",
+      "title": "SSR denial of service via numeric URL matrix parameters",
+      "reason": "Server-side rendering only. Angular runs in the browser; nginx serves static files."
+    },
+    {
+      "id": "GHSA-62vg-58rm-qff7",
+      "package": "@angular/router",
+      "severity": "high",
+      "title": "SSR denial of service via unmatched empty-path outlet route matching",
+      "reason": "Server-side rendering only. Angular runs in the browser; nginx serves static files."
+    }
+  ]
+}
