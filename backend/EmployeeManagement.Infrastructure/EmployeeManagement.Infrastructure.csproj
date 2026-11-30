@@ -3,7 +3,21 @@
   <!-- Infrastructure: EF Core, Identity, files, export, time. Implements Application abstractions. -->
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\EmployeeManagement.Application\EmployeeManagement.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Demo seed data lives in database/seed-data (spec §11); ship it next to the binaries for every consumer. -->
+    <None Include="..\..\database\seed-data\demo-data.json" Link="SeedData\demo-data.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EmployeeManagement.Tests" />
   </ItemGroup>
 
 </Project>
