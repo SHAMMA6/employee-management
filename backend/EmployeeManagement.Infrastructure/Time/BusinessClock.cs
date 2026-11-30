@@ -19,6 +19,8 @@ public sealed class BusinessClock : IBusinessClock
 
     public TimeZoneInfo TimeZone { get; }
 
+    public bool IsDemoTime => _timeProvider is AdjustableTimeProvider { IsAdjusted: true };
+
     public BusinessNow Now()
     {
         var utc = _timeProvider.GetUtcNow().UtcDateTime;

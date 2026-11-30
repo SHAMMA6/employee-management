@@ -20,4 +20,7 @@ internal sealed class AttendanceRepository(AppDbContext dbContext) : IAttendance
             cancellationToken);
 
     public void Add(AttendanceRecord record) => dbContext.AttendanceRecords.Add(record);
+
+    public void UseClientRowVersion(AttendanceRecord record, byte[] rowVersion) =>
+        dbContext.Entry(record).Property(a => a.RowVersion).OriginalValue = rowVersion;
 }

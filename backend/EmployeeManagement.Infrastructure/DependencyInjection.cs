@@ -1,5 +1,6 @@
 using EmployeeManagement.Application.Abstractions;
 using EmployeeManagement.Application.Options;
+using EmployeeManagement.Infrastructure.Export;
 using EmployeeManagement.Infrastructure.Files;
 using EmployeeManagement.Infrastructure.Identity;
 using EmployeeManagement.Infrastructure.Persistence;
@@ -122,6 +123,11 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IAttendanceRepository, AttendanceRepository>();
         services.AddScoped<IEmployeeQueries, EmployeeQueries>();
+        services.AddScoped<IAttendanceQueries, AttendanceQueries>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
+        services.AddScoped<IAuditLogQueries, AuditLogQueries>();
+        services.AddSingleton<IAttendanceExporter, CsvAttendanceExporter>();
+        services.AddSingleton<IAttendanceExporter, XlsxAttendanceExporter>();
 
         // Relative storage paths resolve against the content root when hosted, else the application directory.
         services.AddSingleton<IFileStorage>(sp => new LocalFileStorage(
