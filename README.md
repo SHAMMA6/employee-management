@@ -220,6 +220,8 @@ npm --prefix frontend/employee-management-ui run test:ci                      # 
 
 Highlights: every spec §12 unit, integration and acceptance bullet maps to named tests; 20 parallel check-ins produce
 exactly one record; pagination is stable across 25 identical names; the raw National ID never reaches the logs.
+Final QA: the full demo script passes end to end in a real browser, every screen has no horizontal scrolling at 375,
+768 and 1440 px, axe-core reports 0 WCAG A/AA violations and Lighthouse accessibility scores 100.
 Mapping and commands: [documentation/testing.md](documentation/testing.md).
 
 ## Project structure

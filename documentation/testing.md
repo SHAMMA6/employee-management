@@ -12,6 +12,20 @@ uniqueness tests depend on SQL Server doing exactly that. The fixture creates a 
 (`EMS_Tests_<guid>`), migrates it once, resets it with Respawn between tests (re-seeding roles + admin) and drops it at
 the end. Time-dependent tests replace `TimeProvider` with a fake clock, so they pass at any hour.
 
+## Final QA (30 November 2026)
+
+Run against the real API on LocalDB in headless Chrome, driven through the Chrome DevTools protocol:
+
+| Check | Result |
+|---|---|
+| Demo script rehearsal (24 checks: admin login, create with validation and duplicate National ID, search/filter/sort/paging, edit, delete confirmation, temporary-password login with forced change, check-in 08:00, duplicate, 09:15 window message, fake signature rejected, drawn signature saved, history, daily board, Excel export, weekly summary, audit diff, mobile navigation) | all passed, no console errors |
+| Every screen of both roles at 375, 768 and 1440 px | no horizontal scrolling |
+| axe-core 4.10 (WCAG 2.0/2.1 A and AA) on every screen at 375 and 1440 px, light and dark | 0 violations (after fixing two findings: a focusable `aria-hidden` hint icon and 4.45:1 chip text contrast) |
+| Lighthouse accessibility: sign-in, admin dashboard, employee dashboard | 100 / 100 / 100 |
+| Fresh clone from GitHub → `scripts/setup` → build → tests → API on a brand-new LocalDB database | 0 warnings, 360/360 tests, database migrated and seeded on first start, admin sign-in works |
+| Docker Compose stack on a clean machine (CI `compose-smoke`) | green |
+| Secrets audit | no generated secret, `.env` or `App_Data` file in the git history |
+
 ## Commands
 
 ```bash
