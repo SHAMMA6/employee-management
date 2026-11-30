@@ -1,0 +1,260 @@
+<section class="page">
+  <app-page-header title="Employees" subtitle="Search, filter and manage employee profiles and their accounts.">
+    <a mat-flat-button routerLink="/admin/employees/new">
+      <mat-icon aria-hidden="true">person_add</mat-icon>
+      Add employee
+    </a>
+  </app-page-header>
+
+  <div class="filters" role="search" aria-label="Filter employees">
+    <mat-form-field class="search" subscriptSizing="dynamic">
+      <mat-label>Search</mat-label>
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+      <input matInput type="search" [formControl]="search" maxlength="100" autocomplete="off" />
+      <mat-hint>Name, number, email, phone or exact National ID</mat-hint>
+    </mat-form-field>
+
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select [value]="state().status" (selectionChange)="onStatus($event.value)">
+        <mat-option [value]="null">All statuses</mat-option>
+        <mat-option value="active">Active</mat-option>
+        <mat-option value="inactive">Inactive</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Role</mat-label>
+      <mat-select [value]="state().role" (selectionChange)="onRole($event.value)">
+        <mat-option [value]="null">All roles</mat-option>
+        <mat-option value="Admin">Admin</mat-option>
+        <mat-option value="Employee">Employee</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    @if (breakpoints.isHandset()) {
+      <div class="mobile-sort">
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Sort by</mat-label>
+          <mat-select [value]="state().sortBy" (selectionChange)="onSortField($event.value)">
+            @for (option of sortOptions; track option.value) {
+              <mat-option [value]="option.value">{{ option.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <button
+          mat-icon-button
+          type="button"
+          (click)="toggleSortDirection()"
+          [attr.aria-label]="
+            state().sortDirection === 'asc' ? 'Sorted ascending. Sort descending' : 'Sorted descending. Sort ascending'
+          "
+        >
+          <mat-icon>{{ state().sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+        </button>
+      </div>
+    }
+
+    @if (hasFilters()) {
+      <button mat-button type="button" (click)="clearFilters()">
+        <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+        Clear filters
+      </button>
+    }
+  </div>
+
+  @if (employees.error(); as error) {
+    <app-error-panel title="Couldn't load employees" [message]="error" (retry)="employees.reload()" />
+  } @else {
+    @if (page(); as result) {
+      @if (result.totalCount === 0) {
+        @if (hasFilters()) {
+          <app-empty-state
+            icon="search_off"
+            title="No matching employees"
+            message="Try another search or clear the filters."
+          >
+            <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+          </app-empty-state>
+        } @else {
+          <app-empty-state icon="group_add" title="No employees yet" message="Add the first employee to get started.">
+            <a mat-flat-button routerLink="/admin/employees/new">Add employee</a>
+          </app-empty-state>
+        }
+      } @else if (result.items.length === 0) {
+        <app-empty-state
+          icon="last_page"
+          title="This page is empty"
+          message="The list changed since this page was opened."
+        >
+          <button mat-stroked-button type="button" (click)="goToFirstPage()">Go to the first page</button>
+        </app-empty-state>
+      } @else {
+        <div class="results" [attr.aria-busy]="employees.loading()">
+          <mat-progress-bar
+            class="refreshing"
+            [class.visible]="employees.loading()"
+            mode="indeterminate"
+            aria-hidden="true"
+          />
+          <p class="visually-hidden" aria-live="polite">
+            {{ employees.loading() ? 'Loading employees' : result.totalCount + ' employees found' }}
+          </p>
+
+          @if (breakpoints.isHandset()) {
+            <ul class="cards" aria-label="Employees">
+              @for (employee of result.items; track employee.id) {
+                <li class="card">
+                  <div class="card-head">
+                    <div>
+                      <a class="name" [routerLink]="['/admin/employees', employee.id]">{{ employee.fullName }}</a>
+                      <span class="number">{{ employee.employeeNumber }}</span>
+                    </div>
+                    <ng-container *ngTemplateOutlet="actionsButton; context: { $implicit: employee }" />
+                  </div>
+                  <div class="chips">
+                    <app-status-chip [status]="employee.isActive ? 'Active' : 'Inactive'" />
+                    <app-status-chip [status]="employee.role" />
+                    <app-status-chip [status]="employee.hasSignature ? 'Signed' : 'Unsigned'" />
+                  </div>
+                  <dl class="facts">
+                    <dt>Email</dt>
+                    <dd>{{ employee.email }}</dd>
+                    <dt>Phone</dt>
+                    <dd>{{ employee.phoneNumber }}</dd>
+                    <dt>National ID</dt>
+                    <dd>{{ employee.maskedNationalId }}</dd>
+                    <dt>Age</dt>
+                    <dd>{{ employee.age }}</dd>
+                  </dl>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="table-wrap">
+              <table
+                mat-table
+                [dataSource]="result.items"
+                [trackBy]="trackById"
+                matSort
+                matSortDisableClear
+                [matSortActive]="state().sortBy"
+                [matSortDirection]="matDirection()"
+                (matSortChange)="onSort($event)"
+                aria-label="Employees"
+              >
+                <ng-container matColumnDef="employeeNumber">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>No.</th>
+                  <td mat-cell *matCellDef="let employee" class="nowrap">{{ employee.employeeNumber }}</td>
+                </ng-container>
+                <ng-container matColumnDef="lastName">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by name">Name</th>
+                  <td mat-cell *matCellDef="let employee">
+                    <a class="name" [routerLink]="['/admin/employees', employee.id]">{{ employee.fullName }}</a>
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="email">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>Email</th>
+                  <td mat-cell *matCellDef="let employee">{{ employee.email }}</td>
+                </ng-container>
+                <ng-container matColumnDef="phoneNumber">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>Phone</th>
+                  <td mat-cell *matCellDef="let employee" class="nowrap">{{ employee.phoneNumber }}</td>
+                </ng-container>
+                <ng-container matColumnDef="nationalId">
+                  <th mat-header-cell *matHeaderCellDef>National ID</th>
+                  <td mat-cell *matCellDef="let employee" class="nowrap">{{ employee.maskedNationalId }}</td>
+                </ng-container>
+                <ng-container matColumnDef="age">
+                  <th mat-header-cell *matHeaderCellDef>Age</th>
+                  <td mat-cell *matCellDef="let employee">{{ employee.age }}</td>
+                </ng-container>
+                <ng-container matColumnDef="role">
+                  <th mat-header-cell *matHeaderCellDef>Role</th>
+                  <td mat-cell *matCellDef="let employee"><app-status-chip [status]="employee.role" /></td>
+                </ng-container>
+                <ng-container matColumnDef="isActive">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+                  <td mat-cell *matCellDef="let employee">
+                    <div class="chips">
+                      <app-status-chip [status]="employee.isActive ? 'Active' : 'Inactive'" />
+                      <app-status-chip
+                        [status]="employee.hasSignature ? 'Signed' : 'Unsigned'"
+                        [label]="employee.hasSignature ? 'Signed' : 'No signature'"
+                      />
+                    </div>
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="actions">
+                  <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Actions</span></th>
+                  <td mat-cell *matCellDef="let employee" class="actions-cell">
+                    <ng-container *ngTemplateOutlet="actionsButton; context: { $implicit: employee }" />
+                  </td>
+                </ng-container>
+
+                <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+                <tr mat-row *matRowDef="let employee; columns: columns" [class.inactive]="!employee.isActive"></tr>
+              </table>
+            </div>
+          }
+
+          <mat-paginator
+            [length]="result.totalCount"
+            [pageIndex]="result.page - 1"
+            [pageSize]="result.pageSize"
+            [pageSizeOptions]="pageSizes"
+            [showFirstLastButtons]="!breakpoints.isHandset()"
+            (page)="onPage($event)"
+            aria-label="Employee pages"
+          />
+        </div>
+      }
+    } @else {
+      <app-skeleton [lines]="6" height="40px" label="Loading employees" />
+    }
+  }
+</section>
+
+<ng-template #actionsButton let-employee>
+  <button
+    mat-icon-button
+    type="button"
+    [matMenuTriggerFor]="rowMenu"
+    [matMenuTriggerData]="{ $implicit: employee }"
+    [attr.aria-label]="'Actions for ' + employee.fullName"
+  >
+    <mat-icon>more_vert</mat-icon>
+  </button>
+</ng-template>
+
+<mat-menu #rowMenu="matMenu" xPosition="before">
+  <ng-template matMenuContent let-employee>
+    <a mat-menu-item [routerLink]="['/admin/employees', employee.id]">
+      <mat-icon aria-hidden="true">visibility</mat-icon>
+      <span>View details</span>
+    </a>
+    <a mat-menu-item [routerLink]="['/admin/employees', employee.id, 'edit']">
+      <mat-icon aria-hidden="true">edit</mat-icon>
+      <span>Edit</span>
+    </a>
+    @if (employee.isActive) {
+      <button mat-menu-item type="button" [disabled]="actions.isSelf(employee)" (click)="setActive(employee, false)">
+        <mat-icon aria-hidden="true">person_off</mat-icon>
+        <span>{{ actions.isSelf(employee) ? 'Deactivate (not your own account)' : 'Deactivate' }}</span>
+      </button>
+    } @else {
+      <button mat-menu-item type="button" (click)="setActive(employee, true)">
+        <mat-icon aria-hidden="true">person_check</mat-icon>
+        <span>Activate</span>
+      </button>
+    }
+    <button mat-menu-item type="button" (click)="resetPassword(employee)">
+      <mat-icon aria-hidden="true">lock_reset</mat-icon>
+      <span>Reset password</span>
+    </button>
+    <button mat-menu-item type="button" class="danger" [disabled]="actions.isSelf(employee)" (click)="remove(employee)">
+      <mat-icon aria-hidden="true">delete</mat-icon>
+      <span>{{ actions.isSelf(employee) ? 'Delete (not your own account)' : 'Delete' }}</span>
+    </button>
+  </ng-template>
+</mat-menu>
