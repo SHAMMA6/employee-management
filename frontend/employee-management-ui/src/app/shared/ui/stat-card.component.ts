@@ -22,9 +22,10 @@ export type StatTone = 'primary' | 'tertiary' | 'success' | 'warning' | 'danger'
         <p class="label">
           {{ label() }}
           @if (hint()) {
-            <mat-icon class="hint-icon" [matTooltip]="hint() ?? ''" tabindex="0" [attr.aria-label]="hint()"
-              >info</mat-icon
-            >
+            <!-- A real button: focusable, announced with its explanation, and the tooltip opens on focus or hover. -->
+            <button type="button" class="hint" [matTooltip]="hint() ?? ''" [attr.aria-label]="hint()">
+              <mat-icon aria-hidden="true">info</mat-icon>
+            </button>
           }
         </p>
       }
@@ -90,11 +91,22 @@ export type StatTone = 'primary' | 'tertiary' | 'success' | 'warning' | 'danger'
       font: var(--mat-sys-body-medium);
       color: var(--mat-sys-on-surface-variant);
     }
-    .hint-icon {
+    .hint {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: inherit;
+      cursor: help;
+    }
+    .hint mat-icon {
       width: 18px;
       height: 18px;
       font-size: 18px;
-      cursor: help;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
