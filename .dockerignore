@@ -1,0 +1,18 @@
+# Keeps the API build context (repository root) small and free of secrets.
+.git
+.github
+.env
+.env.*
+!.env.example
+**/bin
+**/obj
+**/TestResults
+**/App_Data
+**/*.user
+**/node_modules
+**/.angular
+**/dist
+**/coverage
+documentation
+frontend
+scripts
