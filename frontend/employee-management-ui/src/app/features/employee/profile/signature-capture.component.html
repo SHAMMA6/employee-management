@@ -1,0 +1,84 @@
+<mat-tab-group
+  mat-stretch-tabs="false"
+  mat-align-tabs="start"
+  animationDuration="0ms"
+  (selectedIndexChange)="onTabChange()"
+>
+  <mat-tab label="Upload">
+    <div class="tab">
+      <div
+        class="drop-zone"
+        [class.dragging]="dragging()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+      >
+        @if (previewUrl(); as url) {
+          <img [src]="url" alt="Preview of the selected signature" class="preview" />
+          <p class="file-name">{{ file()?.name }} · {{ ((file()?.size ?? 0) / 1024).toFixed(0) }} KB</p>
+        } @else {
+          <mat-icon aria-hidden="true" class="drop-icon">upload_file</mat-icon>
+          <p>Drag and drop an image here, or choose a file.</p>
+        }
+        <input
+          #fileInput
+          type="file"
+          class="visually-hidden"
+          [accept]="accept"
+          (change)="onPicked(fileInput)"
+          tabindex="-1"
+          aria-hidden="true"
+        />
+        <div class="row">
+          <button mat-stroked-button type="button" (click)="fileInput.click()">
+            <mat-icon aria-hidden="true">folder_open</mat-icon>
+            {{ file() ? 'Choose another file' : 'Choose a file' }}
+          </button>
+          @if (file()) {
+            <button mat-button type="button" (click)="clearFile()">Remove</button>
+          }
+        </div>
+        <p class="hint">PNG or JPEG, up to 1 MB and 2000 × 2000 pixels.</p>
+      </div>
+      <div class="actions">
+        <button mat-flat-button type="button" (click)="saveUpload()" [disabled]="!file() || saving()">
+          @if (saving()) {
+            <mat-spinner diameter="18" aria-label="Saving" />
+          } @else {
+            Save signature
+          }
+        </button>
+      </div>
+    </div>
+  </mat-tab>
+
+  <mat-tab label="Draw">
+    <div class="tab">
+      <app-signature-pad />
+      <p class="hint">Can't draw here? Use the Upload tab instead.</p>
+      <div class="actions">
+        <button
+          mat-flat-button
+          type="button"
+          (click)="saveDrawing()"
+          [disabled]="saving() || (pad()?.isEmpty() ?? true)"
+        >
+          @if (saving()) {
+            <mat-spinner diameter="18" aria-label="Saving" />
+          } @else {
+            Save signature
+          }
+        </button>
+      </div>
+    </div>
+  </mat-tab>
+</mat-tab-group>
+
+<div aria-live="assertive">
+  @if (error(); as message) {
+    <p class="error" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      {{ message }}
+    </p>
+  }
+</div>
