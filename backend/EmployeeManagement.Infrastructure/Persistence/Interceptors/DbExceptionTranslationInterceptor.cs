@@ -8,6 +8,7 @@ namespace EmployeeManagement.Infrastructure.Persistence.Interceptors;
 /// <summary>
 /// Turns SQL Server unique-key violations (errors 2601 and 2627) into <see cref="UniqueConstraintViolationException"/>
 /// carrying only the index name, so services can map them to 409 without depending on EF Core or SqlClient.
+/// (RowVersion conflicts never reach SaveChangesFailed; <c>UnitOfWork</c> translates those.)
 /// </summary>
 internal sealed partial class DbExceptionTranslationInterceptor : SaveChangesInterceptor
 {

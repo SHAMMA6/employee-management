@@ -1,7 +1,10 @@
 using EmployeeManagement.Application.Abstractions;
+using EmployeeManagement.Application.Options;
+using EmployeeManagement.Infrastructure.Files;
 using EmployeeManagement.Infrastructure.Identity;
 using EmployeeManagement.Infrastructure.Persistence;
 using EmployeeManagement.Infrastructure.Persistence.Interceptors;
+using EmployeeManagement.Infrastructure.Persistence.Queries;
 using EmployeeManagement.Infrastructure.Persistence.Repositories;
 using EmployeeManagement.Infrastructure.Persistence.Seeding;
 using EmployeeManagement.Infrastructure.Time;
@@ -10,6 +13,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -61,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<UserStatusService>();
         services.AddScoped<RefreshTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IIdentityService, IdentityService>();
     }
 
     /// <summary>Runs <see cref="DbInitializer"/> in its own scope: migrations (when configured) and seeding.</summary>
@@ -116,5 +121,12 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IAttendanceRepository, AttendanceRepository>();
+        services.AddScoped<IEmployeeQueries, EmployeeQueries>();
+
+        // Relative storage paths resolve against the content root when hosted, else the application directory.
+        services.AddSingleton<IFileStorage>(sp => new LocalFileStorage(
+            sp.GetRequiredService<IOptions<SignatureOptions>>(),
+            sp.GetService<IHostEnvironment>()?.ContentRootPath ?? AppContext.BaseDirectory));
+        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
     }
 }
