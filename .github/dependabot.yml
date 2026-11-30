@@ -18,6 +18,16 @@ updates:
         versions: [">= 8.0.0"]
       - dependency-name: "Swashbuckle.AspNetCore"
         update-types: ["version-update:semver-major"]
+      # SixLabors.Fonts 2+ uses the Six Labors Split License (commercial); ClosedXML works with 1.0.0.
+      - dependency-name: "SixLabors.Fonts"
+        versions: [">= 2.0.0"]
+      # Newer Azure SDK packages pull Microsoft.Extensions.* 10.x into the .NET 9 app (PLAN D-33).
+      - dependency-name: "Azure.Core"
+        versions: [">= 1.53.0"]
+      - dependency-name: "Azure.Identity"
+        versions: [">= 1.18.0"]
+      - dependency-name: "Azure.Extensions.AspNetCore.Configuration.Secrets"
+        versions: [">= 1.5.0"]
 
   - package-ecosystem: npm
     directory: /frontend/employee-management-ui

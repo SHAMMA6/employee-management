@@ -11,6 +11,9 @@ public interface IBusinessClock
 {
     TimeZoneInfo TimeZone { get; }
 
+    /// <summary>True while the demo clock is simulating a different time (PLAN D-23); shown as a banner in the UI.</summary>
+    bool IsDemoTime { get; }
+
     BusinessNow Now();
 
     /// <summary>Converts a business-local date and time to UTC.</summary>

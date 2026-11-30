@@ -1,3 +1,4 @@
+using EmployeeManagement.Application.Attendance;
 using EmployeeManagement.Application.Employees;
 using EmployeeManagement.Application.Options;
 using EmployeeManagement.Application.Signatures;
@@ -23,6 +24,8 @@ public static class DependencyInjection
 
         services.AddScoped<EmployeeService>();
         services.AddScoped<SignatureService>();
+        services.AddScoped<AttendanceService>();
+        services.AddScoped<AttendanceExportService>();
 
         return services;
     }
