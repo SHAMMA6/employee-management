@@ -28,6 +28,7 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     private const string LocalDbServer = @"Server=(localdb)\MSSQLLocalDB;Integrated Security=True;TrustServerCertificate=True";
     private Respawner? _respawner;
+    private ApiFactory? _api;
 
     public SqlServerDatabaseFixture()
     {
@@ -48,6 +49,9 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     public ServiceProvider Services { get; }
 
+    /// <summary>The real API (in-process) over the same database and clock. Created on first use.</summary>
+    public ApiFactory Api => _api ??= new ApiFactory(this);
+
     public AsyncServiceScope CreateScope() => Services.CreateAsyncScope();
 
     /// <summary>A separate container over the same database, e.g. with demo data switched on.</summary>
@@ -61,8 +65,9 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
             ["Attendance:WorkingDays:2"] = "Wednesday",
             ["Attendance:WorkingDays:3"] = "Thursday",
             ["Attendance:WorkingDays:4"] = "Friday",
+            ["Jwt:SigningKey"] = ApiFactory.SigningKey,
             ["Seed:AdminPassword"] = AdminPassword,
-            ["Seed:AdminMustChangePassword"] = "true",
+            ["Seed:AdminMustChangePassword"] = "false",
             ["Seed:DemoData"] = "false",
             ["Seed:DemoUserPassword"] = DemoUserPassword,
         };
@@ -117,6 +122,11 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        if (_api is not null)
+        {
+            await _api.DisposeAsync();
+        }
+
         await using (var scope = CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeletedAsync();

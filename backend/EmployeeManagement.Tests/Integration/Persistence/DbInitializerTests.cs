@@ -25,7 +25,7 @@ public sealed class DbInitializerTests(SqlServerDatabaseFixture fixture) : Datab
 
         var admin = await users.FindByNameAsync(DbInitializer.AdminUserName);
         admin.Should().NotBeNull();
-        admin!.MustChangePassword.Should().BeTrue();
+        admin!.MustChangePassword.Should().BeFalse("the fixture sets Seed:AdminMustChangePassword=false");
         admin.EmployeeId.Should().NotBeNull();
         (await users.IsInRoleAsync(admin, nameof(EmployeeRole.Admin))).Should().BeTrue();
         (await users.CheckPasswordAsync(admin, SqlServerDatabaseFixture.AdminPassword)).Should().BeTrue();

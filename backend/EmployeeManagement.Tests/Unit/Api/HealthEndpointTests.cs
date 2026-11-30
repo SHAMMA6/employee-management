@@ -20,6 +20,7 @@ public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory) 
                 {
                     ["Database:ApplyMigrationsOnStartup"] = "false",
                     ["Database:SeedOnStartup"] = "false",
+                    ["Jwt:SigningKey"] = EmployeeManagement.Tests.Integration.Fixtures.ApiFactory.SigningKey,
                 }));
             })
             .CreateClient();
