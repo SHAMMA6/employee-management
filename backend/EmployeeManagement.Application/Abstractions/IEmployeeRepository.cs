@@ -15,4 +15,10 @@ public interface IEmployeeRepository
     Task<bool> NationalIdExistsAsync(string normalizedNationalId, Guid? excludingEmployeeId, CancellationToken cancellationToken);
 
     void Add(Employee employee);
+
+    /// <summary>
+    /// Uses the client's RowVersion for the optimistic-concurrency check, so a save fails if the row changed since the
+    /// client read it (not just since this request loaded it).
+    /// </summary>
+    void UseClientRowVersion(Employee employee, byte[] rowVersion);
 }
