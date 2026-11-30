@@ -3,6 +3,10 @@
   <!-- Application: use cases, DTOs, validators, abstractions. Must not reference EF Core (PLAN §4.1). -->
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\EmployeeManagement.Domain\EmployeeManagement.Domain.csproj" />
   </ItemGroup>
 
