@@ -11,11 +11,15 @@
 .PARAMETER Force
   Generate new values even when .env exists. The admin password is only applied when the account is first created,
   so drop an already-seeded local database afterwards (dotnet ef database drop).
+.PARAMETER DockerOnly
+  Write .env only; do not touch .NET user-secrets (CI, or machines without the .NET SDK).
+.PARAMETER Quiet
+  Do not print the demo passwords.
 .EXAMPLE
   ./scripts/setup.ps1
 #>
 [CmdletBinding()]
-param([switch]$Force)
+param([switch]$Force, [switch]$DockerOnly, [switch]$Quiet)
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -68,7 +72,7 @@ foreach ($name in $secrets.Keys) { $lines += "$name=$($secrets[$name])" }
 [System.IO.File]::WriteAllText($envFile, (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
 
 $userSecretsStored = $false
-if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+if (-not $DockerOnly -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     $userSecrets = [ordered]@{
         'Jwt:SigningKey'        = $secrets.JWT_SIGNING_KEY
         'Seed:AdminPassword'    = $secrets.SEED_ADMIN_PASSWORD
@@ -85,7 +89,12 @@ Write-Host ''
 Write-Host 'Secrets are ready.' -ForegroundColor Green
 Write-Host "  Docker:        $envFile"
 if ($userSecretsStored) { Write-Host '  Local API:     .NET user-secrets (id: employee-management-api)' }
+elseif ($DockerOnly) { Write-Host '  Local API:     skipped (-DockerOnly)' }
 else { Write-Host '  Local API:     skipped (dotnet not found) - Docker only' -ForegroundColor Yellow }
+if ($Quiet) {
+    Write-Host "Demo logins are in $envFile (SEED_ADMIN_PASSWORD, SEED_DEMO_USER_PASSWORD)."
+    return
+}
 Write-Host ''
 Write-Host 'Demo logins (Development and the Docker demo only; numbers as created on a fresh database):'
 Write-Host "  Admin      admin  or  admin@example.com      password: $($secrets.SEED_ADMIN_PASSWORD)"

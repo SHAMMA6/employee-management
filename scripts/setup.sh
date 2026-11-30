@@ -6,13 +6,24 @@
 # - Stores the same values in .NET user-secrets of backend/EmployeeManagement.Api (local development).
 # Existing values are kept, so running it again is safe. Nothing here is committed.
 #
-# Usage: ./scripts/setup.sh [--force]
-#   --force  generate new values even when .env exists. The admin password is only applied when the account is first
-#            created, so drop an already-seeded local database afterwards (dotnet ef database drop).
+# Usage: ./scripts/setup.sh [--force] [--docker-only] [--quiet]
+#   --force        generate new values even when .env exists. The admin password is only applied when the account is
+#                  first created, so drop an already-seeded local database afterwards (dotnet ef database drop).
+#   --docker-only  write .env only; do not touch .NET user-secrets (CI, or machines without the .NET SDK).
+#   --quiet        do not print the demo passwords (CI logs).
 set -eu
 
 FORCE=0
-if [ "${1:-}" = "--force" ]; then FORCE=1; fi
+DOCKER_ONLY=0
+QUIET=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=1 ;;
+    --docker-only) DOCKER_ONLY=1 ;;
+    --quiet) QUIET=1 ;;
+    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ENV_FILE="$ROOT/.env"
@@ -50,7 +61,9 @@ SEED_DEMO_USER_PASSWORD=$DEMO_PASSWORD
 ENVFILE
 
 STORED="skipped (dotnet not found) - Docker only"
-if command -v dotnet >/dev/null 2>&1; then
+if [ "$DOCKER_ONLY" -eq 1 ]; then
+  STORED="skipped (--docker-only)"
+elif command -v dotnet >/dev/null 2>&1; then
   dotnet user-secrets set "Jwt:SigningKey" "$JWT_KEY" --project "$API_PROJECT" >/dev/null
   dotnet user-secrets set "Seed:AdminPassword" "$ADMIN_PASSWORD" --project "$API_PROJECT" >/dev/null
   dotnet user-secrets set "Seed:DemoUserPassword" "$DEMO_PASSWORD" --project "$API_PROJECT" >/dev/null
@@ -61,6 +74,10 @@ echo ""
 echo "Secrets are ready."
 echo "  Docker:        $ENV_FILE"
 echo "  Local API:     $STORED"
+if [ "$QUIET" -eq 1 ]; then
+  echo "Demo logins are in $ENV_FILE (SEED_ADMIN_PASSWORD, SEED_DEMO_USER_PASSWORD)."
+  exit 0
+fi
 echo ""
 echo "Demo logins (Development and the Docker demo only; numbers as created on a fresh database):"
 echo "  Admin      admin  or  admin@example.com      password: $ADMIN_PASSWORD"

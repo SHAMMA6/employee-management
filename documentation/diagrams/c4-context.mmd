@@ -1,0 +1,19 @@
+%% C4 level 1: system context
+flowchart LR
+    admin["Administrator<br/><small>Manages employees, reviews attendance,<br/>exports reports, reads the audit log</small>"]
+    employee["Employee<br/><small>Checks in and out, views own week,<br/>profile and signature</small>"]
+    ems["Employee Management &amp;<br/>Attendance System<br/><small>Angular SPA + ASP.NET Core API + SQL Server</small>"]
+    keyvault["Azure Key Vault<br/><small>Production secrets (optional)</small>"]
+    excel["CSV / Excel files<br/><small>Attendance exports</small>"]
+
+    admin -- "HTTPS (browser)" --> ems
+    employee -- "HTTPS (desktop or mobile browser)" --> ems
+    ems -. "reads secrets (DefaultAzureCredential)" .-> keyvault
+    ems -- "generates" --> excel
+
+    classDef person fill:#052d49,stroke:#052d49,color:#ffffff
+    classDef system fill:#008c95,stroke:#006a71,color:#ffffff
+    classDef external fill:#eef1f4,stroke:#8a96a3,color:#1a1c1e
+    class admin,employee person
+    class ems system
+    class keyvault,excel external

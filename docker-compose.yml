@@ -1,0 +1,74 @@
+# Employee Management & Attendance System: the full demo stack (PLAN §11.4, D-25).
+#   ./scripts/setup.ps1   (or ./scripts/setup.sh)   → writes .env with generated secrets
+#   docker compose up --build                         → http://localhost:8080
+# Environment "Demo": Swagger, the demo clock and demo data are on; HTTP on localhost only. Not a production setup.
+name: employee-management
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?run scripts/setup.ps1 or scripts/setup.sh first}
+    ports:
+      - "14333:1433" # optional: connect with SSMS / Azure Data Studio
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - ems
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/EmployeeManagement.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Demo
+      ConnectionStrings__Default: "Server=db,1433;Database=EmployeeManagement;User Id=sa;Password=${MSSQL_SA_PASSWORD:?run scripts/setup.ps1 or scripts/setup.sh first};Encrypt=True;TrustServerCertificate=True"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?run scripts/setup.ps1 or scripts/setup.sh first}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?run scripts/setup.ps1 or scripts/setup.sh first}
+      Seed__DemoUserPassword: ${SEED_DEMO_USER_PASSWORD:?run scripts/setup.ps1 or scripts/setup.sh first}
+      # nginx's fixed address: the API trusts X-Forwarded-For only from it, so rate limits apply per real client IP.
+      Security__KnownProxies__0: 172.28.0.10
+    volumes:
+      - signatures:/app/App_Data/signatures
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The runtime image has no curl; bash's /dev/tcp is enough for an HTTP probe.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+    networks:
+      - ems
+
+  web:
+    build:
+      context: frontend/employee-management-ui
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      ems:
+        ipv4_address: 172.28.0.10
+
+networks:
+  ems:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  sqldata:
+  signatures:

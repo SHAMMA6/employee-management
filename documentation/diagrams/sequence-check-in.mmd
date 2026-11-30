@@ -1,0 +1,34 @@
+%% Daily check-in in the spec §4.2 order, with server time only (PLAN §7.2, D-18)
+sequenceDiagram
+    autonumber
+    actor E as Employee
+    participant SPA as Angular SPA
+    participant API as AttendanceController
+    participant S as AttendanceService
+    participant P as CheckInPolicy (Domain)
+    participant DB as SQL Server
+
+    E->>SPA: Check in
+    SPA->>API: POST /api/attendance/check-in (no body, no client time)
+    API->>API: valid JWT, EmployeeSelfService policy, rate limit 10 per minute per user
+    API->>S: CheckInAsync()
+    S->>S: employee ID from the token claim only
+    S->>S: now from BusinessClock (TimeProvider in Asia/Dubai)
+    S->>DB: load the employee
+    S->>P: Evaluate(time, isActive, alreadyCheckedIn)
+    alt inactive or deleted
+        S-->>SPA: 403 "Your account is inactive. Please contact the administrator."
+    else before 07:30:00 or after 09:00:00
+        S-->>SPA: 422 "Check-in is allowed only between 7:30 AM and 9:00 AM."
+    else a record exists for today
+        S-->>SPA: 409 "You have already checked in today."
+    else allowed
+        S->>DB: INSERT AttendanceRecord (Present, or Late after 08:30)
+        alt a concurrent duplicate hits UX_Attendance_Employee_Date
+            DB-->>S: unique violation 2601 / 2627
+            S-->>SPA: 409 "You have already checked in today."
+        else saved
+            S-->>SPA: 201 message + record
+        end
+    end
+    SPA->>E: the server message, verbatim (aria-live)

@@ -1,0 +1,73 @@
+%% Entity relationship diagram (SQL Server). Spec names are kept; additions are marked (+).
+erDiagram
+    Users |o--o| Employees : "EmployeeId (unique, nullable)"
+    Users ||--o{ UserRoles : has
+    Roles ||--o{ UserRoles : grants
+    Users ||--o{ RefreshTokens : "owns (+)"
+    Employees ||--o{ AttendanceRecords : "checks in"
+
+    Users {
+        uniqueidentifier Id PK "spec UserId"
+        nvarchar UserName "unique: employee number or admin"
+        nvarchar Email "unique"
+        nvarchar PasswordHash "Identity v3 PBKDF2"
+        uniqueidentifier EmployeeId FK "nullable, unique"
+        bit IsActive
+        bit MustChangePassword "(+)"
+        datetimeoffset LockoutEnd
+        int AccessFailedCount
+        datetime2 LastLoginAtUtc
+    }
+    Roles {
+        uniqueidentifier Id PK "spec RoleId"
+        nvarchar Name "Admin or Employee"
+    }
+    UserRoles {
+        uniqueidentifier UserId PK,FK
+        uniqueidentifier RoleId PK,FK
+    }
+    Employees {
+        uniqueidentifier EmployeeId PK
+        nvarchar EmployeeNumber UK "EMP-##### from a SEQUENCE"
+        nvarchar FirstName
+        nvarchar LastName
+        nvarchar PhoneNumber "E.164"
+        nvarchar NationalId UK "normalized"
+        date DateOfBirth "age is computed, never stored"
+        nvarchar SignaturePath "random key, nullable"
+        bit IsActive
+        bit IsDeleted "(+) soft delete"
+        datetime2 CreatedAtUtc
+        rowversion RowVersion
+    }
+    AttendanceRecords {
+        uniqueidentifier AttendanceId PK
+        uniqueidentifier EmployeeId FK "UX_Attendance_Employee_Date with AttendanceDate"
+        date AttendanceDate "business-local date"
+        datetime2 CheckInAtUtc
+        datetime2 CheckOutAtUtc "nullable"
+        int WorkedMinutes "nullable"
+        nvarchar Status "Present or Late"
+        uniqueidentifier CorrectedByUserId "(+)"
+        nvarchar CorrectionReason "(+)"
+        rowversion RowVersion
+    }
+    RefreshTokens {
+        uniqueidentifier Id PK
+        uniqueidentifier UserId FK
+        char TokenHash UK "SHA-256"
+        uniqueidentifier FamilyId "reuse revokes the family"
+        datetime2 ExpiresAtUtc
+        datetime2 RevokedAtUtc "nullable"
+    }
+    AuditLogs {
+        bigint AuditLogId PK
+        uniqueidentifier UserId "no FK: outlives users"
+        nvarchar Action
+        nvarchar EntityName
+        nvarchar EntityId
+        nvarchar OldValues "JSON, National ID masked"
+        nvarchar NewValues "JSON, National ID masked"
+        nvarchar IpAddress
+        datetime2 CreatedAtUtc
+    }
