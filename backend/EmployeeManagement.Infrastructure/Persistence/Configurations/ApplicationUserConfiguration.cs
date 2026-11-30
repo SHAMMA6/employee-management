@@ -20,5 +20,12 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
             .IsUnique()
             .HasFilter("[EmployeeId] IS NOT NULL")
             .HasDatabaseName("UX_Users_EmployeeId");
+
+        // Identity only checks email uniqueness in code; this makes it a database guarantee too (PLAN §7.1),
+        // so two concurrent creates with the same email cannot both succeed.
+        builder.HasIndex(u => u.NormalizedEmail)
+            .IsUnique()
+            .HasFilter("[NormalizedEmail] IS NOT NULL")
+            .HasDatabaseName("UX_Users_NormalizedEmail");
     }
 }
