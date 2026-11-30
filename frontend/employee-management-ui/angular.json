@@ -32,6 +32,9 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource/roboto/400.css",
+              "node_modules/@fontsource/roboto/500.css",
+              "node_modules/material-symbols/outlined.css",
               "src/styles.scss"
             ],
             "scripts": []
@@ -99,6 +102,9 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource/roboto/400.css",
+              "node_modules/@fontsource/roboto/500.css",
+              "node_modules/material-symbols/outlined.css",
               "src/styles.scss"
             ],
             "scripts": [],

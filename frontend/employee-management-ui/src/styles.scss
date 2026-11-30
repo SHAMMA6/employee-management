@@ -1,19 +1,43 @@
-// Angular Material 3 theme. P5 replaces these palettes with ones generated from the spec colours
-// (navy #052d49, teal #008c95) and adds self-hosted Roboto + Material Symbols (no Google-hosted fonts).
+// Global styles: Material 3 theme generated from the spec palette (navy #052d49, teal #008c95), light and dark.
+// Fonts are self-hosted (angular.json "styles"): no Google-hosted fonts, so the nginx CSP can stay 'self' only.
 @use '@angular/material' as mat;
+@use './styles/theme-colors' as palette;
 
 html {
+  color-scheme: light;
+  // App tokens (status colours from the spec: success #087f5b, warning #9a6700, danger #b42318).
+  --app-success: light-dark(#087f5b, #63d3a8);
+  --app-success-container: light-dark(#e3f7ee, #0f3b2c);
+  --app-warning: light-dark(#9a6700, #f2c25b);
+  --app-warning-container: light-dark(#fff4dc, #3d2e05);
+  --app-danger: light-dark(#b42318, #ffb4ab);
+  --app-danger-container: light-dark(#fdecea, #5c1610);
+  --app-neutral-container: var(--mat-sys-surface-container-high);
+  --app-page-max-width: 1280px;
+  --app-gutter: 24px;
+
   @include mat.theme(
     (
       color: (
-        theme-type: light,
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
+        theme-type: color-scheme,
+        primary: palette.$primary-palette,
+        tertiary: palette.$tertiary-palette,
       ),
       typography: Roboto,
       density: 0,
     )
   );
+
+  // The generated light primary (tone 40) is a muted steel blue; the brand navy reads better and keeps AA contrast.
+  @include mat.theme-overrides(
+    (
+      primary: light-dark(#052d49, #a9caed),
+    )
+  );
+}
+
+html.dark-theme {
+  color-scheme: dark;
 }
 
 html,
@@ -23,5 +47,92 @@ body {
 
 body {
   margin: 0;
-  font-family: Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+// mat-icon uses Material Symbols (MatIconRegistry default font set, see app.config.ts).
+.mat-icon.material-symbols-outlined {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+// Visible keyboard focus everywhere (Material handles its own components).
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// Page container used by every routed screen.
+.page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--app-page-max-width);
+  margin: 0 auto;
+  padding: var(--app-gutter);
+}
+
+@media (max-width: 599.98px) {
+  html {
+    --app-gutter: 16px;
+  }
+}
+
+// Toasts (NotificationService panel classes).
+.app-toast-success {
+  --mdc-snackbar-container-color: var(--app-success);
+  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #fff;
+}
+
+.app-toast-error {
+  --mdc-snackbar-container-color: var(--app-danger);
+  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #fff;
+}
+
+html.dark-theme .app-toast-success,
+html.dark-theme .app-toast-error {
+  --mdc-snackbar-supporting-text-color: #1a1c1e;
+  --mat-snack-bar-button-color: #1a1c1e;
+}
+
+// Touch-friendly targets on small screens (spec §10: touch-friendly actions).
+@media (pointer: coarse) {
+  .mat-mdc-button-base {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
