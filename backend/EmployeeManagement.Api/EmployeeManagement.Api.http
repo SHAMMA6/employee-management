@@ -1,5 +1,238 @@
+# Employee Management API: request collection for the VS Code REST Client and Visual Studio / Rider .http support.
+# 1. Run scripts/setup.ps1 (or .sh) and start the API (dotnet run --launch-profile https).
+# 2. Put the demo passwords printed by the setup script into @adminPassword / @employeePassword below (do not commit them).
+# 3. Send "Login as admin" first; later requests reuse its token. Docker demo: use @baseUrl = http://localhost:8080.
+
 @baseUrl = https://localhost:7080
+@adminPassword = <from scripts/setup>
+@employeePassword = <from scripts/setup>
+@employeeUser = EMP-00002
 
 ### Liveness probe
 GET {{baseUrl}}/health/live
 Accept: text/plain
+
+### Readiness probe (database reachable)
+GET {{baseUrl}}/health/ready
+
+# ---- Auth ---------------------------------------------------------------------------------------------------------
+
+### Login as admin (also sets the HttpOnly refresh cookie)
+# @name adminLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userNameOrEmail": "admin", "password": "{{adminPassword}}" }
+
+### Login as an employee
+# @name employeeLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userNameOrEmail": "{{employeeUser}}", "password": "{{employeePassword}}" }
+
+### Wrong password → 401 "Invalid username or password."
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userNameOrEmail": "admin", "password": "wrong-password" }
+
+### Current user
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Refresh (uses the refresh cookie from the last login; rotates it)
+POST {{baseUrl}}/api/auth/refresh-token
+
+### Change password (the response is a new session)
+POST {{baseUrl}}/api/auth/change-password
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "currentPassword": "{{employeePassword}}", "newPassword": "New-Passw0rd!" }
+
+### Logout (revokes the refresh-token family, clears the cookie)
+POST {{baseUrl}}/api/auth/logout
+
+# ---- Employees (Admin) --------------------------------------------------------------------------------------------
+
+### List: paging, sorting (whitelist), search, filters
+GET {{baseUrl}}/api/employees?page=1&pageSize=10&sortBy=lastName&sortDirection=asc&search=&status=active&role=Employee
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Sorting by a field outside the whitelist → 400
+GET {{baseUrl}}/api/employees?sortBy=passwordHash
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Create (returns the temporary password once)
+# @name created
+POST {{baseUrl}}/api/employees
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Mariam",
+  "lastName": "Al Suwaidi",
+  "email": "mariam.alsuwaidi@example.com",
+  "phoneNumber": "050 123 4567",
+  "nationalId": "784-1994-1234567-1",
+  "dateOfBirth": "1994-05-20",
+  "role": "Employee",
+  "isActive": true
+}
+
+### Same National ID in another format → 409 employee.national_id_taken (on the nationalId field)
+POST {{baseUrl}}/api/employees
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Duplicate",
+  "lastName": "Person",
+  "email": "duplicate.person@example.com",
+  "phoneNumber": "050 765 4321",
+  "nationalId": "784199412345671",
+  "dateOfBirth": "1990-01-01",
+  "role": "Employee",
+  "isActive": true
+}
+
+### Details (full National ID for the admin edit form; masked elsewhere)
+GET {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Update (send the rowVersion you read; a stale one → 409 employee.concurrency_conflict)
+PUT {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Mariam",
+  "lastName": "Al Suwaidi",
+  "email": "mariam.alsuwaidi@example.com",
+  "phoneNumber": "+971501234567",
+  "nationalId": "784-1994-1234567-1",
+  "dateOfBirth": "1994-05-20",
+  "role": "Employee",
+  "rowVersion": "{{created.response.body.$.employee.rowVersion}}"
+}
+
+### Deactivate (PATCH status) — reversible; login and check-in are refused while inactive
+PATCH {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}/status
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+### Reset password (new temporary password, sessions revoked)
+POST {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}/reset-password
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Upload a signature (PNG/JPEG ≤ 1 MB, ≤ 2000×2000 px; re-encoded to PNG)
+# Replace ./signature.png with the path of any small PNG or JPEG on your machine.
+POST {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}/signature
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=EmsBoundary
+
+--EmsBoundary
+Content-Disposition: form-data; name="file"; filename="signature.png"
+Content-Type: image/png
+
+< ./signature.png
+--EmsBoundary--
+
+### Get the signature (image/png, no-store)
+GET {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}/signature
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Remove the signature
+DELETE {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}/signature
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Soft delete (hidden everywhere, login blocked, attendance and audit kept)
+DELETE {{baseUrl}}/api/employees/{{created.response.body.$.employee.id}}
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+# ---- Self-service (Employee) ----------------------------------------------------------------------------------------
+
+### My profile (masked National ID, computed age)
+GET {{baseUrl}}/api/me/profile
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+
+### Today: server time, window state, today's record
+GET {{baseUrl}}/api/me/attendance/today
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+
+### Check in (no body: the server's clock decides)
+POST {{baseUrl}}/api/attendance/check-in
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+
+### Check out
+POST {{baseUrl}}/api/attendance/check-out
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+
+### My week (any date in the week; default this week)
+GET {{baseUrl}}/api/me/attendance/weekly-summary
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+
+### My history (newest first)
+GET {{baseUrl}}/api/me/attendance?page=1&pageSize=10
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+
+### An employee calling an admin endpoint → 403
+GET {{baseUrl}}/api/employees
+Authorization: Bearer {{employeeLogin.response.body.$.accessToken}}
+
+# ---- Attendance, dashboard and audit (Admin) -----------------------------------------------------------------------
+
+### Today's board
+GET {{baseUrl}}/api/attendance/today?status=Late&page=1&pageSize=10
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Daily board for a date
+GET {{baseUrl}}/api/attendance/daily?date=2026-11-30&status=NotCheckedIn
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### History
+GET {{baseUrl}}/api/attendance/history?from=2026-11-01&to=2026-11-30&status=Late&sortBy=attendanceDate&sortDirection=desc&page=1&pageSize=10
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Weekly totals per employee
+GET {{baseUrl}}/api/attendance/weekly-summary?weekStart=2026-11-30
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Export CSV (UTF-8 with BOM; formula-injection guarded). Use format=xlsx for Excel.
+GET {{baseUrl}}/api/attendance/export?from=2026-11-01&to=2026-11-30&format=csv
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Correct a record (reason required, audited)
+PUT {{baseUrl}}/api/attendance/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "checkInLocal": "08:05", "checkOutLocal": "17:00", "reason": "Badge reader was offline", "rowVersion": "AAAAAAAAAAA=" }
+
+### Dashboard KPIs + 6-week trend
+GET {{baseUrl}}/api/dashboard/summary
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Audit log
+GET {{baseUrl}}/api/audit-logs?entityName=Employee&action=Updated&page=1&pageSize=10
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+# ---- Demo clock (Development / Demo only; 404 elsewhere) -------------------------------------------------------------
+
+### Read the clock
+GET {{baseUrl}}/api/dev/clock
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+
+### Set 08:00 business time (then log in again: moving the clock affects token lifetimes)
+PUT {{baseUrl}}/api/dev/clock
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "time": "08:00" }
+
+### Back to real time
+DELETE {{baseUrl}}/api/dev/clock
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
