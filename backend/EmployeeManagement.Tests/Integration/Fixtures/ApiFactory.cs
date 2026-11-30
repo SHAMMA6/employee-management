@@ -34,6 +34,7 @@ public sealed class ApiFactory(SqlServerDatabaseFixture database) : WebApplicati
         {
             ["ConnectionStrings:Default"] = database.ConnectionString,
             ["Jwt:SigningKey"] = SigningKey,
+            ["Signatures:StoragePath"] = database.SignatureStoragePath,
             ["Seed:AdminPassword"] = SqlServerDatabaseFixture.AdminPassword,
             ["Seed:DemoUserPassword"] = SqlServerDatabaseFixture.DemoUserPassword,
             ["Database:ApplyMigrationsOnStartup"] = "false",

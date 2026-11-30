@@ -50,7 +50,13 @@ public sealed class DbInitializerTests(SqlServerDatabaseFixture fixture) : Datab
         demoEmployees.Should().HaveCount(12);
         demoEmployees.Count(e => !e.IsActive).Should().Be(1);
         demoEmployees.Should().Contain(e => e.FirstName == "فاطمة");
-        demoEmployees.Should().OnlyContain(e => !e.HasSignature);
+        var withSignature = demoEmployees.Where(e => e.HasSignature).ToList();
+        withSignature.Should().HaveCount(5, "some demo employees have a signature and the rest can show the upload flow");
+        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+        foreach (var employee in withSignature)
+        {
+            (await storage.ReadAsync(employee.SignaturePath!, CancellationToken.None)).Should().NotBeNullOrEmpty();
+        }
 
         var records = await db.AttendanceRecords.AsNoTracking().ToListAsync();
         records.Should().NotBeEmpty();

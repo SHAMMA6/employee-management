@@ -43,6 +43,9 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     public string ConnectionString { get; }
 
+    /// <summary>Per-run temporary folder for signature files; deleted at the end.</summary>
+    public string SignatureStoragePath { get; } = Path.Combine(Path.GetTempPath(), $"ems-tests-signatures-{Guid.NewGuid():N}");
+
     public TestClock Clock { get; } = new(DefaultUtcNow);
 
     public TestCurrentUser CurrentUser { get; } = new();
@@ -66,6 +69,7 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
             ["Attendance:WorkingDays:3"] = "Thursday",
             ["Attendance:WorkingDays:4"] = "Friday",
             ["Jwt:SigningKey"] = ApiFactory.SigningKey,
+            ["Signatures:StoragePath"] = SignatureStoragePath,
             ["Seed:AdminPassword"] = AdminPassword,
             ["Seed:AdminMustChangePassword"] = "false",
             ["Seed:DemoData"] = "false",
@@ -133,6 +137,10 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         }
 
         await Services.DisposeAsync();
+        if (Directory.Exists(SignatureStoragePath))
+        {
+            Directory.Delete(SignatureStoragePath, recursive: true);
+        }
     }
 
     private async Task SeedBaselineAsync()
