@@ -1,0 +1,70 @@
+<main class="auth-page">
+  <section class="auth-card" aria-labelledby="login-title">
+    <header class="auth-header">
+      <mat-icon class="brand-icon" aria-hidden="true">badge</mat-icon>
+      <div>
+        <h1 id="login-title" class="auth-title">Sign in</h1>
+        <p class="auth-subtitle">Employee Management &amp; Attendance</p>
+      </div>
+    </header>
+
+    @if (serverError(); as error) {
+      <div class="auth-alert" role="alert" [class.inactive]="error.code === 'account.inactive'">
+        <mat-icon aria-hidden="true">{{ error.code === 'account.inactive' ? 'person_off' : 'error' }}</mat-icon>
+        <span>{{ error.message }}</span>
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="auth-form" #formDirective="ngForm">
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>Username or email</mat-label>
+        <input
+          matInput
+          formControlName="userNameOrEmail"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+        <mat-icon matPrefix aria-hidden="true">person</mat-icon>
+        <mat-hint>Employee number (e.g. EMP-00002) or email</mat-hint>
+        @if (form.controls.userNameOrEmail.hasError('required')) {
+          <mat-error>Enter your username or email.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          formControlName="password"
+          [type]="hidePassword() ? 'password' : 'text'"
+          autocomplete="current-password"
+          required
+        />
+        <mat-icon matPrefix aria-hidden="true">lock</mat-icon>
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          (click)="hidePassword.set(!hidePassword())"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          [attr.aria-pressed]="!hidePassword()"
+        >
+          <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+        </button>
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>Enter your password.</mat-error>
+        }
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" class="submit" [disabled]="submitting()">
+        @if (submitting()) {
+          <mat-spinner diameter="20" aria-label="Signing in" />
+        } @else {
+          Sign in
+        }
+      </button>
+    </form>
+  </section>
+</main>

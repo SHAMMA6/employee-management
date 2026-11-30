@@ -1,0 +1,89 @@
+// Shared layout for the signed-out / full-page auth screens (login, change password).
+.auth-page {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: 24px 16px;
+  background: linear-gradient(135deg, #052d49, #064d73 58%, #008c95);
+}
+
+.auth-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 32px 28px;
+  border-radius: 20px;
+  background: var(--mat-sys-surface-container-lowest);
+  color: var(--mat-sys-on-surface);
+  box-shadow: var(--mat-sys-level3);
+}
+
+.auth-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.brand-icon {
+  width: 44px;
+  height: 44px;
+  font-size: 44px;
+  color: var(--mat-sys-tertiary);
+}
+
+.auth-title {
+  margin: 0;
+  font: var(--mat-sys-headline-small);
+}
+
+.auth-subtitle {
+  margin: 2px 0 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  border-left: 4px solid var(--app-danger);
+  background: var(--app-danger-container);
+  font: var(--mat-sys-body-medium);
+
+  mat-icon {
+    flex: none;
+    color: var(--app-danger);
+  }
+
+  &.inactive,
+  &.info {
+    border-left-color: var(--app-warning);
+    background: var(--app-warning-container);
+
+    mat-icon {
+      color: var(--app-warning);
+    }
+  }
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.submit {
+  height: 48px;
+  margin-top: 8px;
+}
+
+@media (max-width: 599.98px) {
+  .auth-card {
+    padding: 24px 20px;
+  }
+}
