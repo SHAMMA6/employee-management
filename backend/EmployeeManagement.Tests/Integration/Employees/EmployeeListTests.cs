@@ -88,22 +88,70 @@ public sealed class EmployeeListTests(SqlServerDatabaseFixture fixture) : Databa
         (await AuthApi.ProblemAsync(response)).GetProperty("errors").TryGetProperty("sortBy", out _).Should().BeTrue();
     }
 
+    /// <summary>
+    /// Four employees P, Q, R and S whose values give a different order for every key (none the reverse of another; employee
+    /// number and creation time both follow creation order), so a sort that is ignored, reversed or applied to the wrong
+    /// column fails. Expected ascending orders are written as letters.
+    /// </summary>
     [Theory]
-    [InlineData("employeeNumber")]
-    [InlineData("firstName")]
-    [InlineData("email")]
-    [InlineData("phoneNumber")]
-    [InlineData("dateOfBirth")]
-    [InlineData("createdAtUtc")]
-    [InlineData("isActive")]
-    public async Task Sort_ByEachWhitelistedField_Works(string sortBy)
+    [InlineData("lastName", "PQRS")]
+    [InlineData("firstName", "QSPR")]
+    [InlineData("email", "RQSP")]
+    [InlineData("phoneNumber", "SPQR")]
+    [InlineData("dateOfBirth", "QRPS")]
+    [InlineData("employeeNumber", "RSQP")]
+    [InlineData("createdAtUtc", "RSQP")]
+    public async Task Sort_ByEachWhitelistedField_Works(string sortBy, string ascending)
     {
         using var client = Fixture.Api.CreateApiClient();
         var admin = await AuthApi.SignInAsAdminAsync(client);
+        var ids = await SeedSortableEmployeesAsync(client, admin.AccessToken);
+        var expected = ascending.Select(letter => ids[letter]).ToList();
 
-        using var response = await AuthApi.GetAsync(client, $"/api/employees?sortBy={sortBy}&sortDirection=desc", admin.AccessToken);
+        var up = await ListAsync(client, admin.AccessToken, $"search=Zort&sortBy={sortBy}&sortDirection=asc");
+        var down = await ListAsync(client, admin.AccessToken, $"search=Zort&sortBy={sortBy}&sortDirection=desc");
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        up.Items.Select(i => i.Id).Should().Equal(expected, $"ascending by {sortBy}");
+        down.Items.Select(i => i.Id).Should().Equal(Enumerable.Reverse(expected), $"descending by {sortBy}");
+    }
+
+    [Fact]
+    public async Task Sort_ByIsActive_PutsInactiveFirstAscendingAndLastDescending()
+    {
+        using var client = Fixture.Api.CreateApiClient();
+        var admin = await AuthApi.SignInAsAdminAsync(client);
+        await SeedSortableEmployeesAsync(client, admin.AccessToken); // P and R are inactive; by last name the flags alternate
+
+        var up = await ListAsync(client, admin.AccessToken, "search=Zort&sortBy=isActive&sortDirection=asc");
+        var down = await ListAsync(client, admin.AccessToken, "search=Zort&sortBy=isActive&sortDirection=desc");
+
+        up.Items.Select(i => i.IsActive).Should().Equal(false, false, true, true);
+        down.Items.Select(i => i.IsActive).Should().Equal(true, true, false, false);
+    }
+
+    /// <summary>Creates P, Q, R, S in the order R, S, Q, P (one minute apart), which fixes employee number and creation time.</summary>
+    private async Task<Dictionary<char, Guid>> SeedSortableEmployeesAsync(HttpClient client, string adminToken)
+    {
+        var employees = new (char Letter, string FirstName, string Email, string Phone, string DateOfBirth, bool IsActive)[]
+        {
+            ('R', "Dina", "a.zort@example.com", "050 123 4564", "1984-06-01", false),
+            ('S', "Bilal", "c.zort@example.com", "050 123 4561", "1992-06-01", true),
+            ('Q', "Adam", "b.zort@example.com", "050 123 4563", "1980-06-01", true),
+            ('P', "Carla", "d.zort@example.com", "050 123 4562", "1988-06-01", false),
+        };
+
+        var ids = new Dictionary<char, Guid>();
+        foreach (var employee in employees)
+        {
+            var body = EmployeesApi.NewEmployee(firstName: employee.FirstName, lastName: $"Zort{char.ToLowerInvariant(employee.Letter)}", email: employee.Email);
+            body["phoneNumber"] = employee.Phone;
+            body["dateOfBirth"] = employee.DateOfBirth;
+            body["isActive"] = employee.IsActive;
+            ids[employee.Letter] = (await EmployeesApi.CreateAsync(client, adminToken, body)).Employee.Id;
+            Fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        return ids;
     }
 
     private async Task SeedEmployeesAsync(int count, string lastName)
