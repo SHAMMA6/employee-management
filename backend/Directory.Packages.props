@@ -48,7 +48,7 @@
 
   <ItemGroup Label="Infrastructure: validation, files, export">
     <PackageVersion Include="libphonenumber-csharp" Version="9.0.44" />
-    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <PackageVersion Include="SkiaSharp" Version="4.158.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
     <PackageVersion Include="CsvHelper" Version="34.1.0" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
