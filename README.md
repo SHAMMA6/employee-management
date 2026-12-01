@@ -213,9 +213,9 @@ Full matrix with evidence: [documentation/security.md](documentation/security.md
 ## Testing
 
 ```bash
-dotnet test backend/EmployeeManagement.sln                                    # 360 tests: unit + integration (LocalDB)
+dotnet test backend/EmployeeManagement.sln                                    # 372 tests: unit + integration (LocalDB)
 dotnet test backend/EmployeeManagement.sln --filter "Category!=Integration"   # unit only
-npm --prefix frontend/employee-management-ui run test:ci                      # 176 Angular tests
+npm --prefix frontend/employee-management-ui run test:ci                      # 185 Angular tests
 ```
 
 Highlights: every spec §12 unit, integration and acceptance bullet maps to named tests; 20 parallel check-ins produce

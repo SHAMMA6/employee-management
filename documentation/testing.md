@@ -4,8 +4,8 @@
 |---|---|---|---|
 | Backend unit tests | xUnit, Moq, FluentAssertions 7, `FakeTimeProvider` | `backend/EmployeeManagement.Tests/Unit` | see `dotnet test` output |
 | Backend integration tests | `WebApplicationFactory` + **real SQL Server** (LocalDB or `EMS_TEST_SQL`), Respawn | `backend/EmployeeManagement.Tests/Integration` (`[Trait("Category","Integration")]`) | |
-| Frontend unit tests | Jasmine + Karma (headless Chrome), `HttpTestingController` | `frontend/employee-management-ui/src/**/*.spec.ts` | 176 |
-| Docker smoke test | GitHub Actions `compose-smoke` job | `.github/workflows/ci.yml` | stack up → health → login → protected call → SPA headers |
+| Frontend unit tests | Jasmine + Karma (headless Chrome), `HttpTestingController` | `frontend/employee-management-ui/src/**/*.spec.ts` | 185 |
+| Docker smoke test | GitHub Actions `compose-smoke` job | `.github/workflows/ci.yml` | stack up → health → login → protected call → SPA headers → no query strings in the nginx log |
 
 Integration tests never use the EF Core InMemory provider: it does not enforce unique indexes, and the concurrency and
 uniqueness tests depend on SQL Server doing exactly that. The fixture creates a throwaway database
@@ -101,6 +101,12 @@ CI runs all of the above on every push and pull request: backend (with a SQL Ser
 - **Business rules:** late at 08:30:01 (`CheckIn_At083001_IsAcceptedAsLate`), UTC-midnight conversion
   (`BusinessClockTests`), age on birthdays and 29 February (`AgeCalculatorTests`), National ID normalization and masking,
   E.164 phones, temporary-password policy, options validation, startup guards, dashboard numbers on a fixture.
+- **Reliability:** `LastAdminConcurrencyTests.TwoAdmins_DeactivatingEachOtherConcurrently_ExactlyOneSucceedsAndOneActiveAdminRemains`
+  (the D-28 guard runs inside the transaction behind a roster lock), `TransactionRetryTests` (a one-off transient fault
+  forces a real execution-strategy retry; the change is stored exactly once and audited once),
+  `GlobalExceptionHandlerTests` (client disconnect → 499, concurrency → 409),
+  `CheckInApiTests.CheckIn_AfterDeactivation_Returns401WithTheExactInactiveText`, sorting asserts the actual order for
+  every whitelisted key (`EmployeeListTests`).
 - **Exports:** `ExportTests` (UTF-8 BOM, Arabic names, formula-injection guard, XLSX formatting),
   `AttendanceAdminApiTests.ExportCsv_HasTheRightFileTypeNameBomAndInjectionGuard`.
 - **Architecture:** `LayerDependencyTests` keeps the Clean Architecture dependency rule.
