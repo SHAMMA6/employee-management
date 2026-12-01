@@ -13,6 +13,9 @@ updates:
       # The spec targets .NET 9 (PLAN D-21): stay on the 9.0.x line.
       - dependency-name: "Microsoft.*"
         update-types: ["version-update:semver-major"]
+      # The EF Core tool must match EF Core 9 (backend/.config/dotnet-tools.json).
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
       # FluentAssertions 8+ is commercially licensed.
       - dependency-name: "FluentAssertions"
         versions: [">= 8.0.0"]
@@ -48,6 +51,17 @@ updates:
       # Angular 19 supports TypeScript >= 5.5 < 5.9.
       - dependency-name: "typescript"
         versions: [">= 5.9.0"]
+      # @angular/core 19 has a peer dependency on zone.js ~0.15.0 (0.16 fails npm ci).
+      - dependency-name: "zone.js"
+        versions: [">= 0.16.0"]
+      # angular-eslint 19 supports ESLint 9 only.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # Keep the Karma/Jasmine versions that ship with the Angular 19 CLI.
+      - dependency-name: "jasmine-core"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/jasmine"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
