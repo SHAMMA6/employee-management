@@ -42,6 +42,16 @@ internal sealed class AuditScope : IAuditScope
         return entries;
     }
 
+    /// <summary>A copy of the queued entries, for <see cref="RestorePending"/> when a transaction attempt is undone.</summary>
+    public IReadOnlyList<PendingAuditEntry> PeekPending() => _pending.ToArray();
+
+    /// <summary>Replaces the queue with an earlier copy, so a retried transaction neither loses nor repeats entries.</summary>
+    public void RestorePending(IEnumerable<PendingAuditEntry> entries)
+    {
+        _pending.Clear();
+        _pending.AddRange(entries);
+    }
+
     private sealed class Restorer(Action restore) : IDisposable
     {
         private Action? _restore = restore;
