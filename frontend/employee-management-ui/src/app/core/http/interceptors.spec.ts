@@ -159,9 +159,11 @@ describe('HTTP interceptors', () => {
     });
 
     it('UnauthorizedWithoutSession_IsNotRefreshed', () => {
-      client.get('/api/employees').subscribe({ error: () => undefined });
+      let status = 0;
+      client.get('/api/employees').subscribe({ error: (error: HttpErrorResponse) => (status = error.status) });
       http.expectOne('/api/employees').flush(EXPIRED, UNAUTHORIZED);
       http.expectNone('/api/auth/refresh-token');
+      expect(status).toBe(401); // passed straight to the caller
     });
   });
 

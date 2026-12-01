@@ -120,7 +120,7 @@ export class CorrectionDialogComponent {
       return;
     }
     const value = this.form.getRawValue();
-    this.busy.set(true);
+    this.setBusy(true);
     this.api
       .correct(this.record.id, {
         checkInLocal: normalize(value.checkInLocal),
@@ -134,7 +134,7 @@ export class CorrectionDialogComponent {
           this.dialogRef.close(updated);
         },
         error: (error: unknown) => {
-          this.busy.set(false);
+          this.setBusy(false);
           if (problemCode(error) === 'attendance.concurrency_conflict') {
             this.formError.set('This record was changed by someone else. Close this dialog to reload and try again.');
             return;
@@ -145,6 +145,12 @@ export class CorrectionDialogComponent {
           }
         },
       });
+  }
+
+  /** While saving, Escape and backdrop clicks can't close the dialog (the Cancel button is disabled too). */
+  private setBusy(busy: boolean): void {
+    this.busy.set(busy);
+    this.dialogRef.disableClose = busy;
   }
 }
 

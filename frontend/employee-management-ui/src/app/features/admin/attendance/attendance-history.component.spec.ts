@@ -6,6 +6,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 
 import { BreakpointService } from '../../../core/services/breakpoint.service';
+import { DemoClockService } from '../../../core/services/demo-clock.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { addDays, toDateOnly } from '../../../shared/utils/date-only';
 import { attendanceRecord, fakeBreakpoints, paged } from '../../../testing/admin-fixtures';
@@ -69,6 +70,49 @@ describe('AttendanceHistoryComponent', () => {
     expect(params.get('sortBy')).toBe('attendanceDate');
     expect(params.get('sortDirection')).toBe('desc');
     expect(params.has('employeeId')).toBeFalse();
+  });
+
+  function moveServerClockTo(localTime: string): void {
+    TestBed.inject(DemoClockService).state.set({
+      isActive: true,
+      localTime,
+      timeZoneId: 'Asia/Dubai',
+      receivedAtMs: Date.now(),
+    });
+  }
+
+  it('DemoClockKnown_DefaultRangeEndsOnTheServerBusinessDate', () => {
+    moveServerClockTo('2031-02-10T08:00:00');
+    create();
+    const params = historyRequest().request.params;
+    expect(params.get('from')).toBe('2031-01-12');
+    expect(params.get('to')).toBe('2031-02-10');
+  });
+
+  it('BusinessDateArrivesAfterOpening_AnUntouchedDefaultRangeFollowsIt', () => {
+    create();
+    historyRequest().flush(paged([]));
+
+    moveServerClockTo('2031-02-10T08:00:00');
+    fixture.detectChanges();
+
+    const params = historyRequest().request.params;
+    expect(params.get('from')).toBe('2031-01-12');
+    expect(params.get('to')).toBe('2031-02-10');
+    expect(params.get('page')).toBe('1');
+  });
+
+  it('BusinessDateArrivesAfterOpening_ADeepLinkWithoutRangeIsKept', () => {
+    create('e1');
+    historyRequest().flush(paged([]));
+
+    moveServerClockTo('2031-02-10T08:00:00');
+    fixture.detectChanges();
+
+    http.expectNone((req) => req.url === '/api/attendance/history');
+    const query = (fixture.componentInstance as unknown as { query(): { from: unknown; to: unknown } }).query();
+    expect(query.from).toBeNull();
+    expect(query.to).toBeNull();
   });
 
   it('DeepLinkFromEmployeeDetails_ShowsThatEmployeesWholeHistory', () => {

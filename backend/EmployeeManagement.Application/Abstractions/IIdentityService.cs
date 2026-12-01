@@ -37,4 +37,12 @@ public interface IIdentityService
 
     /// <summary>Active administrators other than <paramref name="excludingUserId"/> (for the last-admin guard, PLAN D-28).</summary>
     Task<int> CountOtherActiveAdminsAsync(Guid excludingUserId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Serializes changes that can remove an active administrator (deactivate, delete, demote; PLAN D-28): holds an exclusive
+    /// database lock until the current transaction ends, so a concurrent removal waits and then sees this one's result.
+    /// Must be called inside <see cref="IUnitOfWork.ExecuteInTransactionAsync(Func{CancellationToken, Task}, CancellationToken)"/>
+    /// (or a sibling), before the last-admin check.
+    /// </summary>
+    Task LockAdminRosterAsync(CancellationToken cancellationToken);
 }

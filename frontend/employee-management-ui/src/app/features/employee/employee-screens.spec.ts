@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 
@@ -91,7 +91,10 @@ describe('employee screens', () => {
       fixture.detectChanges();
 
       expect(result(fixture)).toBe('Checked in successfully at 8:00 AM.');
-      expect(notifications.success).toHaveBeenCalledWith('Checked in successfully at 8:00 AM.');
+      // Announced once, by the card's live region; no snackbar repeating it.
+      const region = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="action-result"]');
+      expect(region?.getAttribute('aria-live')).toBe('polite');
+      expect(notifications.success).not.toHaveBeenCalled();
       http.expectOne('/api/me/attendance/today').flush(todayAttendance({ record: myRecord() }));
       http.expectOne((req) => req.url === '/api/me/attendance/weekly-summary').flush(weeklySummary());
       fixture.detectChanges();
@@ -158,6 +161,72 @@ describe('employee screens', () => {
       http.expectOne('/api/me/attendance/today').flush(todayAttendance());
       http.expectOne((req) => req.url === '/api/me/attendance/weekly-summary').flush(weeklySummary());
     });
+
+    const RESYNC_MS = 5 * 60 * 1000;
+
+    function clock(fixture: ComponentFixture<unknown>): string {
+      return (fixture.nativeElement as HTMLElement).querySelector('.clock .time')?.textContent?.trim() ?? '';
+    }
+
+    function serverError() {
+      return [problem(500, 'server.error', 'Unavailable.'), { status: 500, statusText: 'Server Error' }] as const;
+    }
+
+    it('BackgroundResyncFails_TheClockKeepsGoingForwardAndRetriesLater', fakeAsync(() => {
+      const fixture = create(); // server time 08:00:00
+      tick(RESYNC_MS + 1000);
+      fixture.detectChanges();
+      const resync = http.expectOne('/api/me/attendance/today');
+
+      // While the re-read is in flight, the next ticks don't start another one.
+      tick(1000);
+      fixture.detectChanges();
+      http.expectNone('/api/me/attendance/today');
+
+      resync.flush(...serverError());
+      fixture.detectChanges();
+      expect(clock(fixture)).toBe('08:05:02');
+      tick(1000);
+      fixture.detectChanges();
+      expect(clock(fixture)).toBe('08:05:03'); // never jumps back
+
+      // Retried after half the interval, from the last attempt.
+      tick(RESYNC_MS / 2 - 2000);
+      fixture.detectChanges();
+      http.expectNone('/api/me/attendance/today');
+      tick(2000);
+      fixture.detectChanges();
+      http
+        .expectOne('/api/me/attendance/today')
+        .flush(todayAttendance({ serverTimeLocal: '2026-11-30T08:07:33', serverTimeUtc: '2026-11-30T04:07:33Z' }));
+      fixture.detectChanges();
+      expect(clock(fixture)).toBe('08:07:33');
+      fixture.destroy();
+    }));
+
+    it('BusinessDayRollover_ReloadsOnceEvenWhenTheReloadFails', fakeAsync(() => {
+      const fixture = create(
+        todayAttendance({
+          serverTimeLocal: '2026-11-30T23:59:58',
+          serverTimeUtc: '2026-11-30T19:59:58Z',
+          windowState: 'Closed',
+        }),
+      );
+      tick(3000); // 00:00:01 on the next business day
+      fixture.detectChanges();
+      http.expectOne('/api/me/attendance/today').flush(...serverError());
+      http.expectOne((req) => req.url === '/api/me/attendance/weekly-summary').flush(weeklySummary());
+      fixture.detectChanges();
+      expect(text(fixture)).toContain("Couldn't load today's attendance");
+
+      // The date still differs, but the reload is not repeated every second; Retry is the user's call.
+      for (let second = 0; second < 5; second++) {
+        tick(1000);
+        fixture.detectChanges();
+      }
+      http.expectNone('/api/me/attendance/today');
+      fixture.destroy();
+    }));
   });
 
   describe('MyAttendanceComponent (week navigation)', () => {

@@ -17,6 +17,7 @@ public sealed class IdentityService(
     TimeProvider timeProvider) : IIdentityService
 {
     private static readonly string AdminRole = nameof(EmployeeRole.Admin);
+    private static readonly string NormalizedAdminRole = AdminRole.ToUpperInvariant(); // Identity's default normalizer
 
     public async Task<UserAccount?> FindByEmployeeIdAsync(Guid employeeId, CancellationToken cancellationToken)
     {
@@ -150,6 +151,24 @@ public sealed class IdentityService(
                 && adminIds.Contains(u.Id)
                 && (u.EmployeeId == null || dbContext.Employees.Any(e => e.Id == u.EmployeeId && e.IsActive)),
             cancellationToken);
+    }
+
+    /// <remarks>
+    /// A no-op <c>UPDATE</c> of the Admin role row: SQL Server takes an exclusive row lock for it and keeps it until the
+    /// transaction commits or rolls back, so every admin-removing transaction queues here, and the count that follows reads
+    /// the committed result of the previous one. Plain EF (no raw SQL, no lock hints); unlike SERIALIZABLE isolation it does
+    /// not depend on deadlock detection and retries, and it locks one row that only role look-ups read, briefly.
+    /// </remarks>
+    public async Task LockAdminRosterAsync(CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("The admin roster lock is only meaningful inside a transaction.");
+        }
+
+        await dbContext.Roles
+            .Where(r => r.NormalizedName == NormalizedAdminRole) // seek on Identity's RoleNameIndex: locks just this row
+            .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.Name, r => r.Name), cancellationToken);
     }
 
     private IQueryable<Guid> AdminUsers() =>

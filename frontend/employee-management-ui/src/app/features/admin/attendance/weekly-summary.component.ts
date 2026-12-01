@@ -15,6 +15,7 @@ import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { inlineErrors } from '../../../core/http/http-context.tokens';
 import { EmployeeWeeklySummary } from '../../../core/models/api.models';
 import { BreakpointService } from '../../../core/services/breakpoint.service';
+import { DemoClockService } from '../../../core/services/demo-clock.service';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ErrorPanelComponent } from '../../../shared/ui/error-panel.component';
@@ -53,6 +54,7 @@ const PAGE_SIZES = [10, 25, 50, 100];
 })
 export class WeeklySummaryComponent {
   private readonly api = inject(AttendanceAdminApi);
+  private readonly demoClock = inject(DemoClockService);
   protected readonly breakpoints = inject(BreakpointService);
 
   protected readonly pageSizes = PAGE_SIZES;
@@ -84,9 +86,9 @@ export class WeeklySummaryComponent {
       .subscribe((search) => this.update({ search: search || null }));
   }
 
-  /** Moves a whole week back or forward from the selected date (or today). */
+  /** Moves a whole week back or forward from the selected date (or the server's business today). */
   protected shiftWeek(weeks: number): void {
-    const base = this.query().weekStart ?? toDateOnly(new Date());
+    const base = this.query().weekStart ?? toDateOnly(this.demoClock.businessToday());
     this.weekDate.setValue(parseDateOnly(addDays(base, weeks * 7)));
   }
 

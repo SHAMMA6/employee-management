@@ -32,8 +32,8 @@ The solution uses the five projects named in spec §11, following Clean Architec
 | Project | Contains | Depends on |
 |---|---|---|
 | `EmployeeManagement.Domain` | Entities with behavior and invariants (`Employee`, `AttendanceRecord`, `AuditLog`), pure policies (`CheckInPolicy`, `WeekCalculator`, `AgeCalculator`, `NationalIdMasker`) | nothing (no packages) |
-| `EmployeeManagement.Application` | Services (employees, attendance, auth, signatures), FluentValidation validators, DTOs, `Result`/`Error`, options, abstractions (repositories, queries, clock, file storage) | Domain |
-| `EmployeeManagement.Infrastructure` | EF Core `AppDbContext` and configurations, interceptors, specific repositories + unit of work, query projections, Identity, JWT and refresh tokens, SkiaSharp image processing, CSV/XLSX exporters, the business clock | Application, Domain |
+| `EmployeeManagement.Application` | Services (employees, attendance, signatures), the auth contract (`IAuthService`, DTOs, validators), FluentValidation validators, DTOs, `Result`/`Error`, options, abstractions (repositories, queries, clock, file storage) | Domain |
+| `EmployeeManagement.Infrastructure` | EF Core `AppDbContext` and configurations, interceptors, specific repositories + unit of work, query projections, Identity and `AuthService` (login, refresh rotation, password change: it needs Identity's EF stores, so it lives next to them), JWT and refresh tokens, SkiaSharp image processing, CSV/XLSX exporters, the business clock | Application, Domain |
 | `EmployeeManagement.Api` | Thin controllers, `Result` → HTTP mapping, auth policies, rate limiting, security headers, ProblemDetails, Swagger, startup guards; the composition root | Application, Infrastructure |
 | `EmployeeManagement.Tests` | xUnit unit tests and integration tests on real SQL Server | all |
 

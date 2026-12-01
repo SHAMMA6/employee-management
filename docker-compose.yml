@@ -12,7 +12,7 @@ services:
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?run scripts/setup.ps1 or scripts/setup.sh first}
     ports:
-      - "14333:1433" # optional: connect with SSMS / Azure Data Studio
+      - "127.0.0.1:14333:1433" # optional: SSMS / Azure Data Studio; bound to this machine only
     volumes:
       - sqldata:/var/opt/mssql
     healthcheck:
@@ -55,7 +55,7 @@ services:
     build:
       context: frontend/employee-management-ui
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080" # this machine only: the Demo environment is not meant for the network
     depends_on:
       api:
         condition: service_healthy

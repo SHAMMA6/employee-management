@@ -136,10 +136,13 @@ public sealed class AttendanceServiceTests
     [Fact]
     public async Task CheckIn_UsesOnlyTheEmployeeIdFromTheCurrentUser()
     {
-        await CheckInAt(8, 0, 0);
+        var result = await CheckInAt(8, 0, 0);
 
-        _currentUser.VerifyGet(c => c.EmployeeId, Times.AtLeastOnce());
+        result.Value.Record.EmployeeId.Should().Be(_employeeId);
+        _attendance.Verify(a => a.Add(It.Is<AttendanceRecord>(r => r.EmployeeId == _employeeId)), Times.Once);
+        _attendance.Verify(a => a.Add(It.Is<AttendanceRecord>(r => r.EmployeeId != _employeeId)), Times.Never);
         _employees.Verify(r => r.GetByIdAsync(_employeeId, It.IsAny<CancellationToken>()), Times.Once);
+        _employees.Verify(r => r.GetByIdAsync(It.Is<Guid>(id => id != _employeeId), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -201,6 +204,26 @@ public sealed class AttendanceServiceTests
         SetLocalTime(17, 0, 0);
 
         (await CreateService().CheckOutAsync(CancellationToken.None)).Error!.Message.Should().Be(InactiveMessage);
+    }
+
+    [Theory]
+    [InlineData("8.15", null, "checkInLocal")]
+    [InlineData("", null, "checkInLocal")]
+    [InlineData("08:15", "5pm", "checkOutLocal")]
+    public async Task Correct_WithAnUnparseableTime_ReturnsAValidationErrorWithoutChangingTheRecord(string checkIn, string? checkOut, string field)
+    {
+        var record = AttendanceRecord.CheckIn(_employeeId, Today, new DateTime(2026, 12, 2, 4, 2, 0, DateTimeKind.Utc), AttendanceStatus.Present);
+        typeof(AttendanceRecord).GetProperty(nameof(AttendanceRecord.RowVersion))!.SetValue(record, new byte[] { 1, 2, 3, 4 });
+        _attendance.Setup(a => a.GetByIdAsync(record.Id, It.IsAny<CancellationToken>())).ReturnsAsync(record);
+        SetLocalTime(17, 0, 0);
+        var request = new CorrectAttendanceRequest(checkIn, checkOut, "Badge reader was offline", Convert.ToBase64String(record.RowVersion));
+
+        var result = await CreateService().CorrectAsync(record.Id, request, CancellationToken.None);
+
+        result.Error!.Type.Should().Be(ErrorType.Validation);
+        result.Error.FieldErrors.Should().ContainKey(field);
+        record.CheckInAtUtc.Should().Be(new DateTime(2026, 12, 2, 4, 2, 0, DateTimeKind.Utc));
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private Task<Result<AttendanceActionResponse>> CheckInAt(int hour, int minute, int second, int millisecond = 0)

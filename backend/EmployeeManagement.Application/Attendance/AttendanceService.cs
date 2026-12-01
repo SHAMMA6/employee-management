@@ -129,18 +129,31 @@ public sealed class AttendanceService(
             return AttendanceErrors.ConcurrencyConflict;
         }
 
-        LocalTimeParser.TryParse(request.CheckInLocal, out var checkInLocal);
-        TimeOnly? checkOutLocal = LocalTimeParser.TryParse(request.CheckOutLocal, out var parsedOut) ? parsedOut : null;
+        // The validator already checks the formats; the service still refuses to guess (a failed parse would mean midnight,
+        // or silently clearing the check-out).
+        if (!LocalTimeParser.TryParse(request.CheckInLocal, out var checkInLocal))
+        {
+            return InvalidTime("checkInLocal", "Check-in time must use the HH:mm format.");
+        }
+
+        TimeOnly? checkOutLocal = null;
+        if (!string.IsNullOrWhiteSpace(request.CheckOutLocal))
+        {
+            if (!LocalTimeParser.TryParse(request.CheckOutLocal, out var parsedOut))
+            {
+                return InvalidTime("checkOutLocal", "Check-out time must use the HH:mm format.");
+            }
+
+            checkOutLocal = parsedOut;
+        }
+
         var checkInUtc = clock.ToUtc(record.AttendanceDate, checkInLocal);
         DateTime? checkOutUtc = checkOutLocal is { } outTime ? clock.ToUtc(record.AttendanceDate, outTime) : null;
 
         var now = clock.Now();
         if (checkInUtc > now.Utc || checkOutUtc > now.Utc)
         {
-            return Error.Validation(
-                Common.ErrorCodes.ValidationFailed,
-                Common.ErrorCodes.ValidationFailedMessage,
-                new Dictionary<string, string[]> { [checkOutUtc > now.Utc ? "checkOutLocal" : "checkInLocal"] = ["Times cannot be in the future."] });
+            return InvalidTime(checkOutUtc > now.Utc ? "checkOutLocal" : "checkInLocal", "Times cannot be in the future.");
         }
 
         var before = Snapshot(record);
@@ -168,6 +181,12 @@ public sealed class AttendanceService(
 
         return View(record, employee, now.Date);
     }
+
+    private static Error InvalidTime(string field, string message) =>
+        Error.Validation(
+            Common.ErrorCodes.ValidationFailed,
+            Common.ErrorCodes.ValidationFailedMessage,
+            new Dictionary<string, string[]> { [field] = [message] });
 
     private Dictionary<string, object?> Snapshot(AttendanceRecord record) => new()
     {

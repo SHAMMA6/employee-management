@@ -7,9 +7,11 @@ import { provideRouter } from '@angular/router';
 
 import { AuditLogItem, DashboardSummary } from '../../core/models/api.models';
 import { BreakpointService } from '../../core/services/breakpoint.service';
+import { DemoClockService } from '../../core/services/demo-clock.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { employeeDetails, fakeBreakpoints, paged } from '../../testing/admin-fixtures';
 import { DailyBoardComponent } from './attendance/daily-board.component';
+import { WeeklySummaryComponent } from './attendance/weekly-summary.component';
 import { AuditLogComponent } from './audit-logs/audit-log.component';
 import { AVERAGE_HOURS_FORMULA, DashboardComponent } from './dashboard/dashboard.component';
 import { EmployeeDetailsComponent } from './employees/employee-details.component';
@@ -124,6 +126,38 @@ describe('admin screens', () => {
       expect(request.request.params.get('page')).toBe('1');
       request.flush(paged([]));
     });
+
+    it('DemoClockMoved_ThePickerAllowsTheSimulatedBusinessDate', () => {
+      const clock = TestBed.inject(DemoClockService);
+      const fixture = TestBed.createComponent(DailyBoardComponent);
+      fixture.detectChanges();
+      http.expectOne((req) => req.url === '/api/attendance/today').flush(paged([]));
+      const maxDate = () => (fixture.componentInstance as unknown as { maxDate(): Date }).maxDate();
+      // Until the server's clock is known, the browser's today is the fallback.
+      const browserToday = new Date();
+      expect(maxDate()).toEqual(new Date(browserToday.getFullYear(), browserToday.getMonth(), browserToday.getDate()));
+
+      clock.state.set(simulatedClock('2031-02-10T08:00:00'));
+
+      expect(maxDate()).toEqual(new Date(2031, 1, 10));
+    });
+  });
+
+  describe('WeeklySummaryComponent', () => {
+    it('PreviousWeek_StepsBackFromTheServerBusinessDateNotTheBrowserDate', () => {
+      TestBed.inject(DemoClockService).state.set(simulatedClock('2031-02-10T08:00:00'));
+      const fixture = TestBed.createComponent(WeeklySummaryComponent);
+      fixture.detectChanges();
+      http.expectOne((req) => req.url === '/api/attendance/weekly-summary').flush(paged([]));
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[aria-label="Previous week"]')!.click();
+      fixture.detectChanges();
+
+      const request = http.expectOne((req) => req.url === '/api/attendance/weekly-summary');
+      expect(request.request.params.get('weekStart')).toBe('2031-02-03');
+      request.flush(paged([]));
+    });
   });
 
   describe('EmployeeDetailsComponent', () => {
@@ -235,3 +269,7 @@ describe('admin screens', () => {
     });
   });
 });
+
+function simulatedClock(localTime: string) {
+  return { isActive: true, localTime, timeZoneId: 'Asia/Dubai', receivedAtMs: Date.now() };
+}

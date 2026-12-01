@@ -1,4 +1,5 @@
 using EmployeeManagement.Application.Abstractions;
+using EmployeeManagement.Application.Common;
 using EmployeeManagement.Application.Employees;
 using EmployeeManagement.Application.Options;
 using EmployeeManagement.Domain.Employees;
@@ -7,7 +8,11 @@ using Moq;
 
 namespace EmployeeManagement.Tests.Unit.Application;
 
-/// <summary>Self and last-admin guards (PLAN D-28) checked before anything is written.</summary>
+/// <summary>
+/// Self and last-admin guards (PLAN D-28) checked before anything is written. The last-admin check runs inside the
+/// transaction, after the admin roster lock (so concurrent removals are serialized); the unit of work is strict, so any
+/// save that is not expected fails the test.
+/// </summary>
 public sealed class EmployeeServiceGuardTests
 {
     private readonly Mock<IEmployeeRepository> _employees = new();
@@ -43,11 +48,38 @@ public sealed class EmployeeServiceGuardTests
             .ReturnsAsync(new UserAccount(_userId, "EMP-00002", "a@example.com", EmployeeRole.Admin, true));
         _identity.Setup(i => i.CountOtherActiveAdminsAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
         _currentUser.Setup(c => c.UserId).Returns(Guid.NewGuid());
+        RunTransactionsInline();
 
         var result = await CreateService().DeleteAsync(_employeeId, CancellationToken.None);
 
         result.Error.Should().Be(EmployeeErrors.LastAdmin);
         _employee.IsDeleted.Should().BeFalse();
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Deactivate_Admin_TakesTheRosterLockInsideTheTransactionBeforeCountingAdmins()
+    {
+        var calls = new List<string>();
+        _identity.Setup(i => i.FindByEmployeeIdAsync(_employeeId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserAccount(_userId, "EMP-00002", "a@example.com", EmployeeRole.Admin, true));
+        _identity.Setup(i => i.LockAdminRosterAsync(It.IsAny<CancellationToken>())).Callback(() => calls.Add("lock")).Returns(Task.CompletedTask);
+        _identity.Setup(i => i.CountOtherActiveAdminsAsync(_userId, It.IsAny<CancellationToken>())).Callback(() => calls.Add("count")).ReturnsAsync(0);
+        _currentUser.Setup(c => c.UserId).Returns(Guid.NewGuid());
+        _unitOfWork.Setup(u => u.ExecuteResultInTransactionAsync(It.IsAny<Func<CancellationToken, Task<Result<bool>>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<Result<bool>>>, CancellationToken>(async (work, token) =>
+            {
+                calls.Add("begin");
+                var result = await work(token);
+                calls.Add("end");
+                return result;
+            });
+
+        var result = await CreateService().SetStatusAsync(_employeeId, isActive: false, CancellationToken.None);
+
+        result.Error.Should().Be(EmployeeErrors.LastAdmin);
+        calls.Should().Equal("begin", "lock", "count", "end");
+        _employee.IsActive.Should().BeTrue();
     }
 
     [Fact]
@@ -57,8 +89,7 @@ public sealed class EmployeeServiceGuardTests
             .ReturnsAsync(new UserAccount(_userId, "EMP-00002", "a@example.com", EmployeeRole.Admin, true));
         _identity.Setup(i => i.CountOtherActiveAdminsAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(1);
         _currentUser.Setup(c => c.UserId).Returns(Guid.NewGuid());
-        _unitOfWork.Setup(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
-            .Returns<Func<CancellationToken, Task>, CancellationToken>((work, token) => work(token));
+        RunTransactionsInline();
         _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         var result = await CreateService().DeleteAsync(_employeeId, CancellationToken.None);
@@ -67,6 +98,10 @@ public sealed class EmployeeServiceGuardTests
         _employee.IsDeleted.Should().BeTrue();
         _identity.Verify(i => i.RevokeSessionsAsync(_userId, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    private void RunTransactionsInline() =>
+        _unitOfWork.Setup(u => u.ExecuteResultInTransactionAsync(It.IsAny<Func<CancellationToken, Task<Result<bool>>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<Result<bool>>>, CancellationToken>((work, token) => work(token));
 
     private EmployeeService CreateService()
     {

@@ -126,17 +126,17 @@ public sealed class EmployeeService(
         }
 
         var roleChanged = request.Role != account.Role;
-        if (roleChanged && account.Role == EmployeeRole.Admin && await IsLastActiveAdminAsync(account, cancellationToken))
-        {
-            return EmployeeErrors.LastAdmin;
-        }
-
         employees.UseClientRowVersion(employee, rowVersion);
         try
         {
             var updated = await unitOfWork.ExecuteResultInTransactionAsync(
                 async token =>
                 {
+                    if (roleChanged && request.Role != EmployeeRole.Admin && await CheckLastAdminAsync(id, token) is { } guardError)
+                    {
+                        return Result<bool>.Failure(guardError);
+                    }
+
                     employee.UpdateDetails(request.FirstName, request.LastName, NormalizePhone(request.PhoneNumber), nationalId, request.DateOfBirth);
                     if (emailChanged)
                     {
@@ -192,14 +192,19 @@ public sealed class EmployeeService(
         }
 
         var account = await identity.FindByEmployeeIdAsync(id, cancellationToken);
-        if (!isActive && await CheckRemovalGuardsAsync(id, account, cancellationToken) is { } guardError)
+        if (!isActive && IsSelf(id, account))
         {
-            return guardError;
+            return EmployeeErrors.CannotModifySelf;
         }
 
-        await unitOfWork.ExecuteInTransactionAsync(
+        var changed = await unitOfWork.ExecuteResultInTransactionAsync(
             async token =>
             {
+                if (!isActive && await CheckLastAdminAsync(id, token) is { } guardError)
+                {
+                    return Result<bool>.Failure(guardError);
+                }
+
                 if (isActive)
                 {
                     employee.Activate();
@@ -218,8 +223,15 @@ public sealed class EmployeeService(
                         await identity.RevokeSessionsAsync(account.UserId, token);
                     }
                 }
+
+                return Result<bool>.Success(true);
             },
             cancellationToken);
+
+        if (changed.IsFailure)
+        {
+            return changed.Error!;
+        }
 
         return (await queries.GetDetailsAsync(id, Today, cancellationToken))!;
     }
@@ -233,14 +245,19 @@ public sealed class EmployeeService(
         }
 
         var account = await identity.FindByEmployeeIdAsync(id, cancellationToken);
-        if (await CheckRemovalGuardsAsync(id, account, cancellationToken) is { } guardError)
+        if (IsSelf(id, account))
         {
-            return guardError;
+            return EmployeeErrors.CannotModifySelf;
         }
 
-        await unitOfWork.ExecuteInTransactionAsync(
+        var deleted = await unitOfWork.ExecuteResultInTransactionAsync(
             async token =>
             {
+                if (await CheckLastAdminAsync(id, token) is { } guardError)
+                {
+                    return Result<bool>.Failure(guardError);
+                }
+
                 employee.SoftDelete(currentUser.UserId ?? SystemUser.Id, clock.Now().Utc);
                 await unitOfWork.SaveChangesAsync(token);
                 if (account is not null)
@@ -248,10 +265,12 @@ public sealed class EmployeeService(
                     await identity.SetActiveAsync(account.UserId, isActive: false, token);
                     await identity.RevokeSessionsAsync(account.UserId, token);
                 }
+
+                return Result<bool>.Success(true);
             },
             cancellationToken);
 
-        return Result.Success();
+        return deleted.IsSuccess ? Result.Success() : deleted.Error!;
     }
 
     /// <summary>New temporary password (returned once), must be changed at next sign-in, unlocks and signs out everywhere.</summary>
@@ -287,23 +306,22 @@ public sealed class EmployeeService(
         return reset.IsSuccess ? new ResetPasswordResponse(temporaryPassword) : reset.Error!;
     }
 
-    private async Task<Error?> CheckRemovalGuardsAsync(Guid employeeId, UserAccount? account, CancellationToken cancellationToken)
+    private bool IsSelf(Guid employeeId, UserAccount? account) =>
+        currentUser.EmployeeId == employeeId || (account is not null && account.UserId == currentUser.UserId);
+
+    /// <summary>
+    /// Last-admin guard (D-28) for an operation that removes the employee's admin rights. Runs inside the transaction,
+    /// after the admin roster lock, and re-reads the account: two admins removing each other at the same time are
+    /// serialized, and the second one sees the first one's committed result instead of a stale count.
+    /// </summary>
+    private async Task<Error?> CheckLastAdminAsync(Guid employeeId, CancellationToken cancellationToken)
     {
-        if (currentUser.EmployeeId == employeeId || (account is not null && account.UserId == currentUser.UserId))
-        {
-            return EmployeeErrors.CannotModifySelf;
-        }
-
-        if (account is { Role: EmployeeRole.Admin } && await IsLastActiveAdminAsync(account, cancellationToken))
-        {
-            return EmployeeErrors.LastAdmin;
-        }
-
-        return null;
+        await identity.LockAdminRosterAsync(cancellationToken);
+        var account = await identity.FindByEmployeeIdAsync(employeeId, cancellationToken);
+        var isLastActiveAdmin = account is { Role: EmployeeRole.Admin, IsActive: true }
+            && await identity.CountOtherActiveAdminsAsync(account.UserId, cancellationToken) == 0;
+        return isLastActiveAdmin ? EmployeeErrors.LastAdmin : null;
     }
-
-    private async Task<bool> IsLastActiveAdminAsync(UserAccount account, CancellationToken cancellationToken) =>
-        account.IsActive && await identity.CountOtherActiveAdminsAsync(account.UserId, cancellationToken) == 0;
 
     private void RecordChange(AuditAction action, Guid employeeId, string field, string oldValue, string newValue) =>
         auditScope.Record(

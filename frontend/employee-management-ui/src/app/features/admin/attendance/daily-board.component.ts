@@ -72,8 +72,8 @@ export class DailyBoardComponent {
   protected readonly statuses = DAILY_STATUSES;
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly columns = ['employee', 'status', 'checkIn', 'checkOut', 'worked'];
-  /** The picker cannot go past the browser's today; the server also rejects future dates. */
-  protected readonly maxDate = new Date();
+  /** The picker stops at the server's business today (it follows the demo clock); the server rejects future dates. */
+  protected readonly maxDate = computed(() => this.demoClock.businessToday());
 
   protected readonly date = new FormControl<Date | null>(null);
   protected readonly search = new FormControl('', { nonNullable: true });

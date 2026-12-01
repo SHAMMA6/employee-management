@@ -83,6 +83,33 @@ public sealed class CheckInApiTests(SqlServerDatabaseFixture fixture) : Database
     }
 
     [Fact]
+    public async Task CheckIn_AfterDeactivation_Returns401WithTheExactInactiveText()
+    {
+        var (client, token, account) = await SignInEmployeeAsync();
+        using (var warmUp = await AuthApi.GetAsync(client, "/api/me/attendance/today", token))
+        {
+            warmUp.StatusCode.Should().Be(HttpStatusCode.OK); // caches "active" for this user for 60 seconds
+        }
+
+        // Deactivated through the admin API, which also drops the cached status: the old access token stops working at once.
+        var admin = await AuthApi.SignInAsAdminAsync(client);
+        using (var deactivate = await EmployeesApi.SendAsync(client, HttpMethod.Patch, $"/api/employees/{account.EmployeeId}/status", admin.AccessToken, new { isActive = false }))
+        {
+            deactivate.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        using var response = await Post(client, "/api/attendance/check-in", token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        var problem = await AuthApi.ProblemAsync(response);
+        problem.GetProperty("code").GetString().Should().Be("account.inactive");
+        problem.GetProperty("detail").GetString().Should().Be("Your account is inactive. Please contact the administrator.");
+        await using var scope = Fixture.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<AppDbContext>().AttendanceRecords.AnyAsync(a => a.EmployeeId == account.EmployeeId))
+            .Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ConcurrentCheckIns_20AtOnce_GiveExactlyOne201And19Conflicts()
     {
         var (client, token, account) = await SignInEmployeeAsync();

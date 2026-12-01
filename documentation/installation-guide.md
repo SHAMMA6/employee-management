@@ -37,7 +37,7 @@ Open <http://localhost:8080> and sign in with the logins printed by the setup sc
 - `docker compose` starts three containers: `db` (SQL Server 2022 Developer), `api` (ASP.NET Core 9, environment
   `Demo`) and `web` (nginx with the Angular build). The API migrates and seeds the database on startup; `web` waits until
   the API's `/health/ready` passes.
-- Swagger UI: <http://localhost:8080/swagger>. SQL Server is published on `localhost,14333` for SSMS (user `sa`).
+- Swagger UI: <http://localhost:8080/swagger>. SQL Server is published on `localhost,14333` for SSMS (user `sa`). Both ports are bound to `127.0.0.1`, so the demo stack is not reachable from the network; the demo API also connects as `sa`, which is acceptable for a throwaway local container only (a production database uses a least-privilege login, see the production checklist).
 - Missing secrets fail fast: `docker compose` stops with "run scripts/setup.ps1 or scripts/setup.sh first".
 - The Docker demo serves plain HTTP on `localhost`. Chrome, Edge and Firefox accept the `Secure` refresh cookie on
   `http://localhost`; Safari does not, so use another browser for the Docker demo.

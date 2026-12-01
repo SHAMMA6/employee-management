@@ -213,9 +213,9 @@ Full matrix with evidence: [documentation/security.md](documentation/security.md
 ## Testing
 
 ```bash
-dotnet test backend/EmployeeManagement.sln                                    # 360 tests: unit + integration (LocalDB)
+dotnet test backend/EmployeeManagement.sln                                    # 372 tests: unit + integration (LocalDB)
 dotnet test backend/EmployeeManagement.sln --filter "Category!=Integration"   # unit only
-npm --prefix frontend/employee-management-ui run test:ci                      # 176 Angular tests
+npm --prefix frontend/employee-management-ui run test:ci                      # 185 Angular tests
 ```
 
 Highlights: every spec §12 unit, integration and acceptance bullet maps to named tests; 20 parallel check-ins produce
@@ -251,6 +251,14 @@ docker-compose.yml, .env.example
 - **Docker demo** runs over HTTP on `localhost` (Safari rejects the `Secure` cookie there); production deployments must
   use HTTPS, which the startup guards enforce.
 - **Corrections** are admin-only; employees cannot request one from the UI.
+- **Account lockout** (5 failures → 15 minutes, spec §9) applies to every account, including `admin`. Someone who knows
+  a user name can keep that account locked; the next step would be per-account + per-IP throttling with progressive
+  delays and an alert, plus a documented break-glass unlock for the last admin.
+- **Data retention:** expired refresh tokens and audit entries are kept; a production deployment would add a scheduled
+  purge/archive job.
+- **Search in the URL:** the employee list keeps its search term in the address bar (shareable, Back/Forward-friendly),
+  so a National ID typed into search stays in that admin's browser history. The nginx access log deliberately omits
+  query strings, so it never reaches server logs.
 
 ## Documentation
 

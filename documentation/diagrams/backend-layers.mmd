@@ -1,8 +1,8 @@
 %% Clean Architecture: dependencies point inwards (the exact projects of spec §11)
 flowchart TB
     api["<b>EmployeeManagement.Api</b><br/><small>thin controllers, Result to HTTP mapping, auth policies,<br/>rate limiting, security headers, Swagger, startup guards, composition root</small>"]
-    infra["<b>EmployeeManagement.Infrastructure</b><br/><small>AppDbContext + configurations, interceptors (audit, stamps, DB errors),<br/>repositories + unit of work, query projections, Identity, JWT, refresh tokens,<br/>file storage + SkiaSharp, CSV / XLSX exporters, business clock</small>"]
-    app["<b>EmployeeManagement.Application</b><br/><small>services (employees, attendance, auth, signatures), FluentValidation,<br/>Result / Error, DTOs, options, abstractions (repositories, queries, clock)</small>"]
+    infra["<b>EmployeeManagement.Infrastructure</b><br/><small>AppDbContext + configurations, interceptors (audit, stamps, DB errors),<br/>repositories + unit of work, query projections, Identity + AuthService, JWT, refresh tokens,<br/>file storage + SkiaSharp, CSV / XLSX exporters, business clock</small>"]
+    app["<b>EmployeeManagement.Application</b><br/><small>services (employees, attendance, signatures), auth contract, FluentValidation,<br/>Result / Error, DTOs, options, abstractions (repositories, queries, clock)</small>"]
     domain["<b>EmployeeManagement.Domain</b><br/><small>Employee, AttendanceRecord, AuditLog, CheckInPolicy, WeekCalculator,<br/>AgeCalculator, NationalIdMasker (no package references)</small>"]
     tests["<b>EmployeeManagement.Tests</b><br/><small>xUnit, Moq, FluentAssertions 7<br/>unit + integration on real SQL Server</small>"]
 

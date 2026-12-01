@@ -57,8 +57,10 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     public AsyncServiceScope CreateScope() => Services.CreateAsyncScope();
 
-    /// <summary>A separate container over the same database, e.g. with demo data switched on.</summary>
-    public ServiceProvider CreateServices(IReadOnlyDictionary<string, string?>? overrides = null)
+    /// <summary>A separate container over the same database, e.g. with demo data switched on or an extra EF interceptor.</summary>
+    public ServiceProvider CreateServices(
+        IReadOnlyDictionary<string, string?>? overrides = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -88,6 +90,7 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         services.AddInfrastructure(configuration);
         services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
         services.AddSingleton<ICurrentUser>(CurrentUser);
+        configureServices?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 

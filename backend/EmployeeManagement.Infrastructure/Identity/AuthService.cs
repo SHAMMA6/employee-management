@@ -167,14 +167,18 @@ public sealed partial class AuthService(
         return await CompleteSessionAsync(user, refresh, rawRefresh, cancellationToken);
     }
 
-    /// <summary>Saves the tracked changes (new refresh token, user updates) and builds the response.</summary>
+    /// <summary>
+    /// Saves the tracked changes (new refresh token, user updates) and builds the response. Saves through the unit of work so
+    /// a concurrent change to the user (ConcurrencyStamp) surfaces as <see cref="ConcurrencyConflictException"/>, never as
+    /// an EF Core exception.
+    /// </summary>
     private async Task<AuthSession> CompleteSessionAsync(
         ApplicationUser user,
         RefreshToken refresh,
         string rawRefresh,
         CancellationToken cancellationToken)
     {
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var roles = await userManager.GetRolesAsync(user);
         var (accessToken, accessExpiresAtUtc) = jwtTokens.CreateAccessToken(user, roles);
