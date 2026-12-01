@@ -170,6 +170,13 @@ jobs:
           curl -fsS -o /dev/null http://localhost:8080/swagger/index.html
           curl -fsS -o /dev/null http://localhost:8080/swagger/swagger-ui.css
 
+      - name: Keep query strings (National ID searches) out of the nginx access log
+        run: |
+          curl -s -o /dev/null "http://localhost:8080/api/employees?search=NIDLOGPROBE784"
+          docker compose logs --no-color web > web.log
+          grep -q 'GET /api/employees ' web.log
+          if grep -q 'NIDLOGPROBE784' web.log; then echo "query string leaked into the access log"; exit 1; fi
+
       - name: Container logs
         if: failure()
         run: docker compose logs --no-color
