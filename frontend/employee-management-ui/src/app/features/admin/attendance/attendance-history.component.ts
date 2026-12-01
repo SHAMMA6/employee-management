@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  OnInit,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
@@ -20,8 +30,9 @@ import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 
 import { backgroundRequest, inlineErrors } from '../../../core/http/http-context.tokens';
-import { AttendanceRecord, AttendanceStatus, EmployeeListItem } from '../../../core/models/api.models';
+import { AttendanceRecord, AttendanceStatus, DateOnlyString, EmployeeListItem } from '../../../core/models/api.models';
 import { BreakpointService } from '../../../core/services/breakpoint.service';
+import { DemoClockService } from '../../../core/services/demo-clock.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
@@ -87,6 +98,7 @@ export class AttendanceHistoryComponent implements OnInit {
   private readonly employeesApi = inject(EmployeesApi);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
+  private readonly demoClock = inject(DemoClockService);
   protected readonly breakpoints = inject(BreakpointService);
 
   /** Deep link from an employee's details page. */
@@ -112,7 +124,9 @@ export class AttendanceHistoryComponent implements OnInit {
   protected readonly selectedEmployee = signal<EmployeeOption | null>(null);
   protected readonly employeeOptions = signal<EmployeeOption[]>([]);
 
-  protected readonly query = signal<AttendanceHistoryQuery>(defaultQuery());
+  /** The business date the default range was built from (the server's, or the browser's until it is known). */
+  private defaultsDate: DateOnlyString = toDateOnly(this.demoClock.businessToday());
+  protected readonly query = signal<AttendanceHistoryQuery>(defaultQuery(this.defaultsDate));
   protected readonly history = createLoader(this.query, (query) => this.api.history(query, inlineErrors()));
   protected readonly exporting = signal<ExportFormat | null>(null);
   protected readonly canExport = computed(() => !!this.query().from && !!this.query().to);
@@ -146,6 +160,15 @@ export class AttendanceHistoryComponent implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe((options) => this.employeeOptions.set(options));
+
+    // The server's business date can arrive after the page opens, or move with the demo clock: an untouched default
+    // range follows it, so records created at the simulated date are not filtered out.
+    effect(() => {
+      const businessDate = this.demoClock.businessDate();
+      if (businessDate) {
+        untracked(() => this.followBusinessDate(businessDate));
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -193,7 +216,8 @@ export class AttendanceHistoryComponent implements OnInit {
   }
 
   protected resetFilters(): void {
-    const defaults = defaultQuery();
+    this.defaultsDate = toDateOnly(this.demoClock.businessToday());
+    const defaults = defaultQuery(this.defaultsDate);
     this.range.setValue({ start: parseDateOnly(defaults.from), end: parseDateOnly(defaults.to) }, { emitEvent: false });
     this.selectedEmployee.set(null);
     this.employeeSearch.setValue('', { emitEvent: false });
@@ -244,13 +268,31 @@ export class AttendanceHistoryComponent implements OnInit {
   private update(changes: Partial<AttendanceHistoryQuery>): void {
     this.query.update((query) => ({ ...query, ...changes, page: 1 }));
   }
+
+  private followBusinessDate(businessDate: DateOnlyString): void {
+    if (businessDate === this.defaultsDate) {
+      return;
+    }
+    const previous = defaultRange(this.defaultsDate);
+    const { from, to } = this.query();
+    this.defaultsDate = businessDate;
+    if (from !== previous.from || to !== previous.to) {
+      return; // the admin chose a range (or opened one employee's whole history): keep it
+    }
+    const next = defaultRange(businessDate);
+    this.range.setValue({ start: parseDateOnly(next.from), end: parseDateOnly(next.to) }, { emitEvent: false });
+    this.update(next);
+  }
 }
 
-function defaultQuery(today: Date = new Date()): AttendanceHistoryQuery {
-  const to = toDateOnly(today);
+/** The default range: the last 30 days up to and including `today`. */
+function defaultRange(today: DateOnlyString): { from: DateOnlyString; to: DateOnlyString } {
+  return { from: addDays(today, -(DEFAULT_RANGE_DAYS - 1)), to: today };
+}
+
+function defaultQuery(today: DateOnlyString): AttendanceHistoryQuery {
   return {
-    from: addDays(to, -(DEFAULT_RANGE_DAYS - 1)),
-    to,
+    ...defaultRange(today),
     employeeId: null,
     status: null,
     sortBy: 'attendanceDate',

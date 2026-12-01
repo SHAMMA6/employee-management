@@ -4,7 +4,8 @@ import { catchError, concatMap, map, Observable, of, tap, throwError } from 'rxj
 
 import { AuthService } from '../auth/auth.service';
 import { backgroundRequest, inlineErrors } from '../http/http-context.tokens';
-import { DemoClockResponse, SetDemoClockRequest, TodayAttendance } from '../models/api.models';
+import { parseDateOnly } from '../../shared/utils/date-only';
+import { DateOnlyString, DemoClockResponse, SetDemoClockRequest, TodayAttendance } from '../models/api.models';
 
 export interface DemoClockState {
   isActive: boolean;
@@ -30,6 +31,28 @@ export class DemoClockService {
   readonly isActive = computed(() => this.state()?.isActive ?? false);
   /** Bumped after this app changes the server clock, so time-dependent screens can reload. */
   readonly changes = signal(0);
+  /**
+   * The server's business date ('yyyy-MM-dd') from the last clock reading, or null before the first reading or when
+   * the server doesn't expose its clock to this user. The shell re-reads the clock every minute, so this follows the
+   * demo clock and the business-day rollover.
+   */
+  readonly businessDate = computed<DateOnlyString | null>(() => {
+    const state = this.state();
+    return state ? currentServerLocalTime(state, Date.now()).date || null : null;
+  });
+
+  /**
+   * The business date as a local-midnight Date (date pickers, default ranges). Falls back to the browser's today only
+   * while the server's clock is unknown; the server still validates every date.
+   */
+  businessToday(): Date {
+    const date = parseDateOnly(this.businessDate());
+    if (date) {
+      return date;
+    }
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
 
   /** Reads the current clock state quietly (no toast, no progress bar). */
   sync(): Observable<void> {
