@@ -11,7 +11,6 @@ import { backgroundRequest, inlineErrors } from '../../../core/http/http-context
 import { AttendanceActionResponse, TodayAttendance } from '../../../core/models/api.models';
 import { problemMessage } from '../../../core/models/problem-details';
 import { DemoClockService } from '../../../core/services/demo-clock.service';
-import { NotificationService } from '../../../core/services/notification.service';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { ErrorPanelComponent } from '../../../shared/ui/error-panel.component';
 import { SkeletonComponent } from '../../../shared/ui/skeleton.component';
@@ -62,7 +61,6 @@ interface ActionResult {
 export class EmployeeDashboardComponent {
   private readonly api = inject(MeApi);
   private readonly auth = inject(AuthService);
-  private readonly notifications = inject(NotificationService);
   private readonly demoClock = inject(DemoClockService);
 
   private readonly trigger = signal(0);
@@ -74,6 +72,10 @@ export class EmployeeDashboardComponent {
 
   private readonly nowMs = toSignal(interval(1000).pipe(map(() => Date.now())), { initialValue: Date.now() });
   protected readonly busy = signal<'check-in' | 'check-out' | null>(null);
+  /** Browser timestamp of the last background re-read, for the retry back-off only (never touches the snapshot). */
+  private resyncAttemptAtMs = 0;
+  /** The business date a rollover reload was last attempted for, so a failing reload is not retried every second. */
+  private rolloverAttemptedFor: string | null = null;
   protected readonly result = signal<ActionResult | null>(null);
 
   protected readonly firstName = computed(() => (this.auth.user()?.displayName ?? '').split(' ')[0]);
@@ -129,13 +131,22 @@ export class EmployeeDashboardComponent {
     effect(() => {
       const live = this.live();
       const today = untracked(() => this.today.value());
-      if (live && today && live.date !== today.businessDate && !untracked(() => this.today.loading())) {
+      if (
+        live &&
+        today &&
+        live.date !== today.businessDate &&
+        live.date !== this.rolloverAttemptedFor &&
+        !untracked(() => this.today.loading())
+      ) {
+        // Once per new business date; if it fails, the error panel's Retry button takes over.
+        this.rolloverAttemptedFor = live.date;
         untracked(() => this.refresh());
       }
     });
     effect(() => {
       const snapshot = this.snapshot();
-      if (snapshot && this.nowMs() - snapshot.receivedAtMs > RESYNC_MS) {
+      const now = this.nowMs();
+      if (snapshot && now - Math.max(snapshot.receivedAtMs, this.resyncAttemptAtMs) > RESYNC_MS) {
         untracked(() => this.resync());
       }
     });
@@ -163,8 +174,8 @@ export class EmployeeDashboardComponent {
       next: (response) => {
         this.busy.set(null);
         // The server's message, verbatim (D-29), e.g. "Checked in successfully at 8:02 AM."
+        // Announced once, by the card's aria-live region (no snackbar on top of it).
         this.result.set({ tone: 'success', message: response.message });
-        this.notifications.success(response.message);
         this.refresh();
       },
       error: (error: unknown) => {
@@ -178,12 +189,16 @@ export class EmployeeDashboardComponent {
 
   /** Quietly re-reads the server state so the clock never drifts far from the server. */
   private resync(): void {
+    this.resyncAttemptAtMs = Date.now();
     this.api.today(backgroundRequest()).subscribe({
       next: (today) => {
         this.remember(today);
         this.today.set(today);
       },
-      error: () => this.snapshot.update((s) => (s ? { ...s, receivedAtMs: Date.now() - RESYNC_MS / 2 } : s)),
+      // Keep ticking from the last good reading; try again in half the usual interval.
+      error: () => {
+        this.resyncAttemptAtMs = Date.now() - RESYNC_MS / 2;
+      },
     });
   }
 

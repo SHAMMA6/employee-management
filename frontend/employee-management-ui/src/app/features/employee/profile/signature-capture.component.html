@@ -75,11 +75,9 @@
   </mat-tab>
 </mat-tab-group>
 
-<div aria-live="assertive">
-  @if (error(); as message) {
-    <p class="error" role="alert">
-      <mat-icon aria-hidden="true">error</mat-icon>
-      {{ message }}
-    </p>
-  }
-</div>
+@if (error(); as message) {
+  <p class="error" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </p>
+}
