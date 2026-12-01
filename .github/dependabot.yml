@@ -1,5 +1,8 @@
 version: 2
 
+# The stack is pinned to .NET 9 / EF Core 9 and Angular 19 (README: Assumptions & decisions, D-21).
+# Dependabot proposes minor and patch updates only; major upgrades are planned and done by hand.
+
 updates:
   - package-ecosystem: nuget
     directory: /backend
@@ -10,21 +13,14 @@ updates:
       backend-minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # The spec targets .NET 9 (PLAN D-21): stay on the 9.0.x line.
-      - dependency-name: "Microsoft.*"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # The EF Core tool must match EF Core 9 (backend/.config/dotnet-tools.json).
-      - dependency-name: "dotnet-ef"
-        update-types: ["version-update:semver-major"]
-      # FluentAssertions 8+ is commercially licensed.
+      # Licence guards (kept even if majors are re-enabled): these versions are commercially licensed.
       - dependency-name: "FluentAssertions"
         versions: [">= 8.0.0"]
-      - dependency-name: "Swashbuckle.AspNetCore"
-        update-types: ["version-update:semver-major"]
-      # SixLabors.Fonts 2+ uses the Six Labors Split License (commercial); ClosedXML works with 1.0.0.
       - dependency-name: "SixLabors.Fonts"
         versions: [">= 2.0.0"]
-      # Newer Azure SDK packages pull Microsoft.Extensions.* 10.x into the .NET 9 app (PLAN D-33).
+      # Newer Azure SDK packages pull Microsoft.Extensions.* 10.x into the .NET 9 app.
       - dependency-name: "Azure.Core"
         versions: [">= 1.53.0"]
       - dependency-name: "Azure.Identity"
@@ -41,30 +37,14 @@ updates:
       frontend-minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # The spec targets Angular 19 (PLAN D-21): no major upgrades of the Angular toolchain.
-      - dependency-name: "@angular/*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@angular-devkit/*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "angular-eslint"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       # Angular 19 supports TypeScript >= 5.5 < 5.9.
       - dependency-name: "typescript"
         versions: [">= 5.9.0"]
-      # ng2-charts 8 is the last major for Angular 19 (newer majors need a newer Angular).
-      - dependency-name: "ng2-charts"
-        update-types: ["version-update:semver-major"]
       # @angular/core 19 has a peer dependency on zone.js ~0.15.0 (0.16 fails npm ci).
       - dependency-name: "zone.js"
         versions: [">= 0.16.0"]
-      # angular-eslint 19 supports ESLint 9 only.
-      - dependency-name: "eslint"
-        update-types: ["version-update:semver-major"]
-      # Keep the Karma/Jasmine versions that ship with the Angular 19 CLI.
-      - dependency-name: "jasmine-core"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/jasmine"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
