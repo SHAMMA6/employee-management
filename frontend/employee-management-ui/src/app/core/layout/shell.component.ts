@@ -81,14 +81,21 @@ export class ShellComponent {
 
   constructor() {
     // Close the overlay navigation after navigating, and move focus to the new page's content for screen readers.
+    // Only a new page moves focus: query-only navigations (search, filters, paging, tabs) keep it where it is, e.g. in
+    // the search box the admin is typing in.
+    let lastPath: string | null = null;
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => {
+      .subscribe((event) => {
         this.navOpen.set(false);
-        this.main().nativeElement.focus({ preventScroll: true });
+        const path = pathOf(event.urlAfterRedirects);
+        if (path !== lastPath) {
+          lastPath = path;
+          this.main().nativeElement.focus({ preventScroll: true });
+        }
       });
 
     // Leaving compact mode resets the overlay state.
@@ -137,6 +144,11 @@ export class ShellComponent {
   private syncDemoClock(): void {
     this.demoClock.sync().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
+}
+
+/** The URL without its query string and fragment. */
+function pathOf(url: string): string {
+  return url.split(/[?#]/, 1)[0];
 }
 
 function initialsOf(name: string): string {
